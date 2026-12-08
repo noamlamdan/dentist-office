@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=15';
-import { makeButton } from './art.js?v=15';
-import { BTN, homeButton } from './braces_ui.js?v=15';
-import { t } from './lang.js?v=15';
-import { PIECES } from './puzzle_pieces.js?v=15';
+import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=17';
+import { makeButton } from './art.js?v=17';
+import { BTN, homeButton } from './braces_ui.js?v=17';
+import { t } from './lang.js?v=17';
+import { SETS } from './puzzle_sets.js?v=17';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -19,7 +19,7 @@ const endButtons = (tl, ui, items, x, y) => items.forEach(([k, onTap], n) => {
 });
 
 // ---------- the voice: whatever the words at the top say is also said aloud (Noam 2026-12-08: "we always need audio") ----------
-const SAY = ['build', 'built', 'polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker'];
+const SAY = ['polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'choose', ...Object.keys(SETS).flatMap(k => ['start_' + k, 'done_' + k])];
 loadClips(Object.fromEntries(SAY.map(k => ['say_' + k, `voice/say_${k}.mp3`])));
 let voiceH = null, voiceId = 0;
 async function speak(...keys) {                  // one line after another; a new call cuts the old one off
@@ -35,77 +35,94 @@ async function speak(...keys) {                  // one line after another; a ne
 }
 
 // ---------- the puzzle ----------
-loadClips(Object.fromEntries(PIECES.flatMap(p => [['name_' + p.key, `voice/${p.key}.mp3`], ['line_' + p.key, `voice/line_${p.key}.mp3`]])));
+loadClips(Object.fromEntries(Object.values(SETS).flatMap(s_ => s_.pieces).flatMap(p => [['name_' + p.v, `voice/${p.v}.mp3`], ['line_' + p.v, `voice/line_${p.v}.mp3`]])));
 // Noam 2026-12-08: empty places are solid (the darker teal), like the app's; the loose pieces pack into one tight rectangle; a piece's name
 // pops up in a little bubble when it is touched (no big title); with the captions on, a line says what the piece does.
 const tell = words => { cap().textContent = t(words); cap().classList.add('on'); };       // shows only while the captions are on
-const SHELF = [        // rows of the rectangle, left to right; a list inside a row is a column, top to bottom
-  ['backrest', 'tool-stand', ['leg-rest', 'foot-pedal'], ['headrest', 'lift-piston']],
-  ['polisher', 'squirter', 'straw', 'tool-tray', 'mirror'],
-  ['seat', 'foot-plate', 'chair-base'],
-];
+// Noam 2026-12-08: four puzzles, one for each thing in the office, and a first screen to choose from: the light, the chair, the tools,
+// the X-ray machine.
+const ORDER = ['light', 'chair', 'tools', 'xray'];
 defineScreen('puzzle', ({ view, tl }) => {
-  const { cx } = stage, U = 52, K = U / 151.125;                  // 52 stage units to one app unit
+  const { cx } = stage;
   view.addChild(new Graphics().rect(-400, -400, 2400, 1700).fill(BG));
-  const at = p => ({ x: cx - 361 + (p.x + 0.4) * U, y: 770 - p.y * U });
+  const ui = view.addChild(new Container()); homeButton(tl, ui);
+  tell('Which one do you want to build? The light, the chair, the tools, or the X-ray machine?'); speak('say_choose');
+  ORDER.forEach((k, n) => {
+    const c = view.addChild(new Container()), x = cx + (n - 1.5) * 330, y = 500, r = 140;
+    c.position.set(x, y);
+    c.addChild(new Graphics().circle(0, r * 0.09, r).fill(0x6fbaba)), c.addChild(new Graphics().circle(0, 0, r).fill(0xffffff));
+    Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5); sp.scale.set(Math.min(180 / tex.width, 180 / tex.height)); }).catch(() => {});
+    c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = new Circle(0, 0, r * 1.1);
+    c.on('pointerdown', () => { sfx.tap(); tl.tween(c, { s: 0.94 }, 0.08); });
+    c.on('pointertap', () => { sfx.pop(1.1); go('build', { set: k }); });
+    c.scale.set(0); tl.wait(0.15 + n * 0.1).then(() => tl.tween(c, { s: 1 }, 0.4, E.outBack));
+  });
+  return {};
+});
+defineScreen('build', ({ view, tl, opts = {} }) => {
+  const { cx } = stage, key = SETS[opts.set] ? opts.set : 'chair', set = SETS[key], PCS = set.pieces;
+  view.addChild(new Graphics().rect(-400, -400, 2400, 1700).fill(BG));
   const ghosts = view.addChild(new Container()), built = view.addChild(new Container()), shelf = view.addChild(new Container()), ui = view.addChild(new Container());
-  built.sortableChildren = true;
+  built.sortableChildren = true; ghosts.sortableChildren = true;
   homeButton(tl, ui);
-  tell('Build the dentist’s chair! Drag each part to its place.'); speak('say_build');
+  // back to the four choices: a small button under home
+  const back = ui.addChild(makeButton(tl, { ...BTN.puzzle, r: 46, onTap: () => go('puzzle') })); back.position.set(78, 190);
+  tell(`Build the ${set.name}! Drag each part to its place.`); speak('say_start_' + key);
   // the name bubble: white, with a little tail, the same as the Intro and Inventions buttons' on the movie page
   const bub = ui.addChild(new Container()), bubG = bub.addChild(new Graphics()), bubT = bub.addChild(label('', 26)); bub.visible = false; let bubId = 0;
   function showName(name, x, y) {
     bubT.text = t(name); const w = bubT.width + 34, h = 46;
     bubG.clear().roundRect(-w / 2, -h - 12, w, h, 16).fill(0xffffff).moveTo(-9, -13).lineTo(0, 0).lineTo(9, -13).fill(0xffffff);
-    bubT.position.set(0, -h / 2 - 12); bub.position.set(x, y); bub.visible = true; bub.alpha = 1; bub.scale.set(0.3); tl.stop(bub); tl.tween(bub, { s: 1 }, 0.22, E.outBack);
+    bubT.position.set(0, -h / 2 - 12); bub.position.set(x, Math.max(80, y)); bub.visible = true; bub.alpha = 1; bub.scale.set(0.3); tl.stop(bub); tl.tween(bub, { s: 1 }, 0.22, E.outBack);
     const id = ++bubId; tl.wait(1.7).then(() => { if (id === bubId) tl.tween(bub, { alpha: 0 }, 0.25).then(() => { if (id === bubId) bub.visible = false; }); });
   }
-  // where each loose piece waits: one tight rectangle, every row flush at both ends
-  const size = Object.fromEntries(PIECES.map(p => [p.key, { w: p.w * K, h: p.h * K }]));
-  const colW = c => Array.isArray(c) ? Math.max(...c.map(k => size[k].w)) : size[c].w;
-  const colH = c => Array.isArray(c) ? c.reduce((a, k) => a + size[k].h, 0) + 10 * (c.length - 1) : size[c].h;
-  const rowW = SHELF.map(r => r.reduce((a, c) => a + colW(c), 0)), W_ = Math.max(...rowW.map((w, i) => w + 10 * (SHELF[i].length - 1)));
-  const rowH = SHELF.map(r => Math.max(...r.map(colH)));
-  const X0 = stage.W - 50 - W_, total = rowH.reduce((a, b) => a + b, 0) + 14 * (SHELF.length - 1);
-  const homes = {}; let y0 = 485 - total / 2 + 20;
-  SHELF.forEach((row, i) => {
-    const gap = (W_ - rowW[i]) / (row.length - 1); let x = X0;
-    row.forEach(c => {
-      const w = colW(c), list = Array.isArray(c) ? c : [c];
-      // a single piece stands on the row's bottom line (the mirror, a small one, sits at the row's middle); in a column the top piece
-      // lines up with the row's top and the bottom piece with its bottom (Noam 2026-12-08: the leg rest level with its neighbours' tops)
-      const spread = list.length > 1 ? (rowH[i] - list.reduce((a_, k) => a_ + size[k].h, 0)) / (list.length - 1) : 0;
-      let y = list.length > 1 ? y0 : c === 'mirror' ? y0 + (rowH[i] - size[c].h) / 2 : y0 + rowH[i] - size[c].h;
-      list.forEach(k => { homes[k] = { x: x + w / 2, y: y + size[k].h / 2 }; y += size[k].h + spread; });
-      x += w + gap;
-    });
-    y0 += rowH[i] + 14;
+  // sizes: the finished machine on the left, the loose pieces in one tight rectangle on the right; both shrink together until they fit
+  const x0 = Math.min(...PCS.map(p => p.X - p.w / 2)), x1 = Math.max(...PCS.map(p => p.X + p.w / 2)), y0 = Math.min(...PCS.map(p => p.Y - p.h / 2)), y1 = Math.max(...PCS.map(p => p.Y + p.h / 2));
+  const leftW = cx - 150, leftH = 640, rightW = stage.W - cx - 80, rightH = 660;
+  let K = Math.min(leftW / (x1 - x0), leftH / (y1 - y0), 0.5), rows, W_;
+  const pack = () => {                            // tallest first, into rows no wider than the space
+    const list = [...PCS].sort((a, b) => b.h - a.h); rows = [];
+    for (const p of list) { let r = rows.find(r_ => r_.w + p.w * K + 12 <= rightW); if (!r) { r = { w: 0, h: 0, items: [] }; rows.push(r); } r.w += p.w * K + (r.items.length ? 12 : 0); r.h = Math.max(r.h, p.h * K); r.items.push(p); }
+    W_ = Math.max(...rows.map(r => r.w));
+    return rows.reduce((a, r) => a + r.h, 0) + 14 * (rows.length - 1);
+  };
+  let total = pack(); for (let i = 0; i < 30 && total > rightH; i++) { K *= 0.95; total = pack(); }
+  const at = p => ({ x: 130 + leftW / 2 + (p.X - (x0 + x1) / 2) * K, y: 470 + (p.Y - (y0 + y1) / 2) * K });
+  const homes = {}; let yy = 480 - total / 2;
+  rows.forEach(r => {
+    const natural = r.items.reduce((a, p) => a + p.w * K, 0), gap = r.items.length > 1 ? Math.min(40, (W_ - natural) / (r.items.length - 1)) : 0;
+    let x = stage.W - 50 - W_ + (W_ - natural - gap * (r.items.length - 1)) / 2;
+    r.items.forEach(p => { homes[p.key] = { x: x + p.w * K / 2, y: yy + r.h - p.h * K / 2 }; x += p.w * K + gap; });
+    yy += r.h + 14;
   });
-  window.__puzzle = { homes, goals: Object.fromEntries(PIECES.map(p => [p.key, at(p)])) };      // for the test script
+  window.__puzzle = { homes, goals: Object.fromEntries(PCS.map(p => [p.key, at(p)])) };      // for the test script
   let placed = 0; const done = {};
-  Promise.all(PIECES.flatMap(p => [Assets.load(`art/puzzle/${p.key}.png`), Assets.load(`art/puzzle/${p.key}-s.png`)])).then(tex => {
+  Promise.all(PCS.flatMap(p => [Assets.load(`art/puzzle/${p.key}.png`), Assets.load(`art/puzzle/${p.key}-s.png`)])).then(tex => {
     if (tl.dead) return;
-    PIECES.forEach((part, n) => {
+    PCS.forEach((part, n) => {
       const goal = at(part), home = homes[part.key];
-      const g = ghosts.addChild(new Sprite(tex[n * 2 + 1])); g.anchor.set(0.5); g.scale.set(K); g.position.set(goal.x, goal.y);
+      const g = ghosts.addChild(new Sprite(tex[n * 2 + 1])); g.anchor.set(0.5); g.scale.set(K); g.position.set(goal.x, goal.y); g.zIndex = part.z;
       const p = shelf.addChild(new Sprite(tex[n * 2])); p.anchor.set(0.5); p.position.set(home.x, home.y); p.scale.set(K);
-      p.eventMode = 'static'; p.cursor = 'pointer';
+      p.eventMode = 'static'; p.cursor = 'pointer'; if (Math.max(part.w, part.h) * K < 90) p.hitArea = new Circle(0, 0, 45 / K);      // small pieces: an easy touch
       p.on('pointerdown', e => {
         if (p.done) return;
         sfx.lift(); shelf.addChild(p);
-        showName(part.name, p.x, p.y - size[part.key].h / 2 - 6); tell(part.line); speak('name_' + part.key, 'line_' + part.key);      // its name, then what it does
+        showName(part.name, p.x, p.y - part.h * K / 2 - 6); tell(part.line); speak('name_' + part.v, 'line_' + part.v);      // its name, then what it does
         const off = { x: p.x - shelf.toLocal(e.global).x, y: p.y - shelf.toLocal(e.global).y };
         drag(e, {
-          move(q) { p.position.set(q.x + off.x, q.y + off.y); bub.position.set(p.x, p.y - size[part.key].h / 2 - 6); },
+          move(q) { p.position.set(q.x + off.x, q.y + off.y); bub.position.set(p.x, Math.max(80, p.y - part.h * K / 2 - 6)); },
           end() {
-            if (Math.hypot(p.x - goal.x, p.y - goal.y) < 120) {
-              p.done = true; p.eventMode = 'none'; placed++; done[part.key] = p;
-              built.addChild(p); p.zIndex = part.z;
-              tl.tween(p, { x: goal.x, y: goal.y }, 0.18, E.outBack); sfx.clunk(); punch(tl, built, 0.02);
-              sparkle(goal, [0xffffff, PINK], 6, 80);
-              // the chair base hides the lift piston: it stays see-through until the piston is in
-              if (done['chair-base']) done['chair-base'].alpha = done['lift-piston'] ? 1 : 0.55;
-              if (placed === PIECES.length) finish();
+            // look-alike pieces (the three lenses, the two wheels) may go in any of their places
+            const twins = PCS.filter(o => o.v === part.v && !done['at:' + o.key]).map(o => ({ o, g: at(o) })).sort((a, b) => Math.hypot(p.x - a.g.x, p.y - a.g.y) - Math.hypot(p.x - b.g.x, p.y - b.g.y));
+            const best = twins[0];
+            if (best && Math.hypot(p.x - best.g.x, p.y - best.g.y) < 120) {
+              p.done = true; p.eventMode = 'none'; placed++; done[part.key] = p; done['at:' + best.o.key] = p; p.slot = best.o.key;
+              built.addChild(p); p.zIndex = best.o.z;
+              tl.tween(p, { x: best.g.x, y: best.g.y }, 0.18, E.outBack); sfx.clunk(); punch(tl, built, 0.02);
+              sparkle(best.g, [0xffffff, PINK], 6, 80);
+              // a piece that hides others stays see-through until they are in
+              PCS.forEach(o => { const c = done['at:' + o.key]; if (c && o.cover) c.alpha = o.cover.every(k => done['at:' + k]) ? 1 : 0.5; });
+              if (placed === PCS.length) finish();
             } else { sfx.boing(); tl.tween(p, { x: home.x, y: home.y }, 0.3, E.outBack); }
           },
         });
@@ -116,8 +133,10 @@ defineScreen('puzzle', ({ view, tl }) => {
     await tl.wait(0.4);
     try { localStorage.setItem('dentist-puzzle-done', '1'); } catch (e) {}
     confetti(); sfx.fanfare(); ghosts.visible = false;
-    tell('You built it! The chair, its pedal, and all the tools.'); speak('say_built');
-    endButtons(tl, ui, [['game', () => go('game', { round: 1 })], ['puzzle', () => go('puzzle')], ['movie', () => { location.href = 'movie/?play'; }]], cx + 230, 470);
+    tell(`You built the ${set.name}!`); speak('say_done_' + key);
+    // on to the next one, with no end screen: the choices come back after a moment
+    await tl.wait(2.6);
+    if (!tl.dead) go('puzzle');
   }
   return {};
 });

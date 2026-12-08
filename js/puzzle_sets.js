@@ -1,0 +1,392 @@
+// The four puzzles: the light, the chair, the tools, the X-ray machine. X, Y: each piece's middle in the finished machine, in the art's own px (y down).
+// v: its voice clips (voice/<v>.mp3 = its name, voice/line_<v>.mp3 = what it does). cover: the pieces it hides (it stays see-through until they are in).
+// Chair and tools pieces are the 91 app puzzle's; light and X-ray pieces are cut from the movie's drawings by make_pieces.py.
+export const SETS = {
+ "light": {
+  "name": "light",
+  "pieces": [
+   {
+    "key": "light-arm",
+    "v": "light-arm",
+    "name": "Arm",
+    "line": "The arm holds the light up and lets it swing over you.",
+    "X": 2191.6,
+    "Y": 483.0,
+    "w": 829,
+    "h": 618,
+    "z": 1
+   },
+   {
+    "key": "light-hub",
+    "v": "light-joint",
+    "name": "Joint",
+    "line": "The joint lets the light tip and turn.",
+    "X": 1800.0,
+    "Y": 730.0,
+    "w": 260,
+    "h": 208,
+    "z": 2
+   },
+   {
+    "key": "light-chip1",
+    "v": "light-led",
+    "name": "LED",
+    "line": "An LED is a tiny chip. When electricity runs through it, it glows.",
+    "X": 1632.0,
+    "Y": 904.0,
+    "w": 100,
+    "h": 60,
+    "z": 3
+   },
+   {
+    "key": "light-chip2",
+    "v": "light-led",
+    "name": "LED",
+    "line": "An LED is a tiny chip. When electricity runs through it, it glows.",
+    "X": 1800.0,
+    "Y": 904.0,
+    "w": 100,
+    "h": 60,
+    "z": 3
+   },
+   {
+    "key": "light-chip3",
+    "v": "light-led",
+    "name": "LED",
+    "line": "An LED is a tiny chip. When electricity runs through it, it glows.",
+    "X": 1968.0,
+    "Y": 904.0,
+    "w": 100,
+    "h": 60,
+    "z": 3
+   },
+   {
+    "key": "light-shade",
+    "v": "light-shade",
+    "name": "Shade",
+    "line": "The shade aims all the little lights at your teeth.",
+    "X": 1800.0,
+    "Y": 815.6,
+    "w": 612,
+    "h": 141,
+    "z": 4
+   },
+   {
+    "key": "light-rim",
+    "v": "light-rim",
+    "name": "Rim",
+    "line": "The rim holds the lenses in a row.",
+    "X": 1800.0,
+    "Y": 892.0,
+    "w": 644,
+    "h": 68,
+    "z": 5
+   },
+   {
+    "key": "light-lens1",
+    "v": "light-lens",
+    "name": "Lens",
+    "line": "The lens spreads the light out, soft and even.",
+    "X": 1632.0,
+    "Y": 924.0,
+    "w": 156,
+    "h": 84,
+    "z": 6,
+    "cover": [
+     "light-chip1"
+    ]
+   },
+   {
+    "key": "light-lens2",
+    "v": "light-lens",
+    "name": "Lens",
+    "line": "The lens spreads the light out, soft and even.",
+    "X": 1800.0,
+    "Y": 924.0,
+    "w": 156,
+    "h": 84,
+    "z": 6,
+    "cover": [
+     "light-chip2"
+    ]
+   },
+   {
+    "key": "light-lens3",
+    "v": "light-lens",
+    "name": "Lens",
+    "line": "The lens spreads the light out, soft and even.",
+    "X": 1968.0,
+    "Y": 924.0,
+    "w": 156,
+    "h": 84,
+    "z": 6,
+    "cover": [
+     "light-chip3"
+    ]
+   }
+  ]
+ },
+ "chair": {
+  "name": "chair",
+  "pieces": [
+   {
+    "key": "lift-piston",
+    "v": "lift-piston",
+    "name": "Lift piston",
+    "line": "The lift piston pushes the whole chair up.",
+    "X": -426.0,
+    "Y": -231.2,
+    "w": 172,
+    "h": 417,
+    "z": 7
+   },
+   {
+    "key": "chair-base",
+    "v": "chair-base",
+    "name": "Chair base",
+    "line": "The base holds the chair up. The piston hides inside it.",
+    "X": -426.0,
+    "Y": -316.8,
+    "w": 314,
+    "h": 378,
+    "z": 8,
+    "cover": [
+     "lift-piston"
+    ]
+   },
+   {
+    "key": "foot-plate",
+    "v": "foot-plate",
+    "name": "Foot plate",
+    "line": "The foot plate keeps the chair steady on the floor.",
+    "X": -426.0,
+    "Y": -94.8,
+    "w": 818,
+    "h": 142,
+    "z": 9
+   },
+   {
+    "key": "foot-pedal",
+    "v": "foot-pedal",
+    "name": "Foot pedal",
+    "line": "The foot pedal has three buttons: up, lean back, and down.",
+    "X": 214.0,
+    "Y": -70.7,
+    "w": 538,
+    "h": 94,
+    "z": 10
+   },
+   {
+    "key": "leg-rest",
+    "v": "leg-rest",
+    "name": "Leg rest",
+    "line": "The leg rest holds your legs up.",
+    "X": -73.4,
+    "Y": -324.6,
+    "w": 451,
+    "h": 650,
+    "z": 11
+   },
+   {
+    "key": "seat",
+    "v": "seat",
+    "name": "Seat",
+    "line": "The seat is where you sit.",
+    "X": -446.0,
+    "Y": -536.6,
+    "w": 666,
+    "h": 226,
+    "z": 12
+   },
+   {
+    "key": "backrest",
+    "v": "backrest",
+    "name": "Backrest",
+    "line": "The backrest tips back so you can lie down.",
+    "X": -738.5,
+    "Y": -854.2,
+    "w": 291,
+    "h": 861,
+    "z": 13
+   },
+   {
+    "key": "headrest",
+    "v": "headrest",
+    "name": "Headrest",
+    "line": "The headrest holds your head still.",
+    "X": -796.4,
+    "Y": -1221.7,
+    "w": 253,
+    "h": 416,
+    "z": 14
+   }
+  ]
+ },
+ "tools": {
+  "name": "tools",
+  "pieces": [
+   {
+    "key": "tool-stand",
+    "v": "tool-stand",
+    "name": "Tool stand",
+    "line": "The tool stand rolls the tools right up to the chair.",
+    "X": 540.0,
+    "Y": -436.8,
+    "w": 766,
+    "h": 826,
+    "z": 15
+   },
+   {
+    "key": "tool-tray",
+    "v": "tool-tray",
+    "name": "Tool tray",
+    "line": "The tray keeps every tool in its place.",
+    "X": 304.1,
+    "Y": -826.7,
+    "w": 862,
+    "h": 334,
+    "z": 16
+   },
+   {
+    "key": "mirror",
+    "v": "mirror",
+    "name": "Mirror",
+    "line": "The little mirror lets the dentist see behind your teeth.",
+    "X": 105.0,
+    "Y": -1012.7,
+    "w": 390,
+    "h": 156,
+    "z": 17
+   },
+   {
+    "key": "squirter",
+    "v": "squirter",
+    "name": "Squirter",
+    "line": "The squirter sprays water and air.",
+    "X": 306.5,
+    "Y": -1099.1,
+    "w": 139,
+    "h": 471,
+    "z": 18
+   },
+   {
+    "key": "straw",
+    "v": "straw",
+    "name": "Straw",
+    "line": "The straw drinks up the water.",
+    "X": 494.0,
+    "Y": -1104.7,
+    "w": 138,
+    "h": 482,
+    "z": 19
+   },
+   {
+    "key": "polisher",
+    "v": "polisher",
+    "name": "Polisher",
+    "line": "The polisher spins to make your teeth shiny.",
+    "X": 691.5,
+    "Y": -1111.2,
+    "w": 197,
+    "h": 495,
+    "z": 20
+   }
+  ]
+ },
+ "xray": {
+  "name": "X-ray machine",
+  "pieces": [
+   {
+    "key": "xray-base",
+    "v": "xray-base",
+    "name": "Base",
+    "line": "The heavy base keeps the machine from tipping over.",
+    "X": 2260.0,
+    "Y": 1636.0,
+    "w": 356,
+    "h": 124,
+    "z": 2
+   },
+   {
+    "key": "xray-wheel1",
+    "v": "xray-wheel",
+    "name": "Wheel",
+    "line": "The wheels roll the machine over to the chair.",
+    "X": 2100.0,
+    "Y": 1708.0,
+    "w": 92,
+    "h": 92,
+    "z": 1
+   },
+   {
+    "key": "xray-wheel2",
+    "v": "xray-wheel",
+    "name": "Wheel",
+    "line": "The wheels roll the machine over to the chair.",
+    "X": 2420.0,
+    "Y": 1708.0,
+    "w": 92,
+    "h": 92,
+    "z": 1
+   },
+   {
+    "key": "xray-column",
+    "v": "xray-column",
+    "name": "Column",
+    "line": "The tall column carries the arm up high.",
+    "X": 2260.0,
+    "Y": 1028.0,
+    "w": 156,
+    "h": 1164,
+    "z": 3
+   },
+   {
+    "key": "xray-arm",
+    "v": "xray-arm",
+    "name": "Arm",
+    "line": "The jointed arm reaches the head over to your cheek.",
+    "X": 2321.6,
+    "Y": 256.4,
+    "w": 467,
+    "h": 811,
+    "z": 4
+   },
+   {
+    "key": "xray-tube",
+    "v": "xray-tube",
+    "name": "X-ray tube",
+    "line": "The X-ray tube makes the X-rays, a light our eyes can’t see.",
+    "X": 2366.0,
+    "Y": 152.0,
+    "w": 194,
+    "h": 204,
+    "z": 5
+   },
+   {
+    "key": "xray-head",
+    "v": "xray-head",
+    "name": "Head",
+    "line": "The head aims the X-rays at just one spot.",
+    "X": 2358.4,
+    "Y": 164.4,
+    "w": 341,
+    "h": 351,
+    "z": 6,
+    "cover": [
+     "xray-tube"
+    ]
+   },
+   {
+    "key": "xray-screen",
+    "v": "xray-screen",
+    "name": "Screen",
+    "line": "The screen shows the picture of your teeth.",
+    "X": 3086.0,
+    "Y": 1218.0,
+    "w": 488,
+    "h": 1064,
+    "z": 2
+   }
+  ]
+ }
+};
