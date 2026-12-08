@@ -313,6 +313,28 @@ export const SETS = {
   "name": "dentist tools",
   "pieces": [
    {
+    "key": "suction-tube",
+    "v": "suction-tube",
+    "name": "Tube",
+    "line": "",
+    "X": 473.0,
+    "Y": -152.5,
+    "w": 238,
+    "h": 93,
+    "z": 14.0
+   },
+   {
+    "key": "suction-pump",
+    "v": "suction-pump",
+    "name": "Suction pump",
+    "line": "",
+    "X": 238.0,
+    "Y": -182.5,
+    "w": 328,
+    "h": 313,
+    "z": 14.5
+   },
+   {
     "key": "tool-stand",
     "v": "tool-stand",
     "name": "Tool stand",
@@ -346,6 +368,28 @@ export const SETS = {
     "z": 17
    },
    {
+    "key": "water-tube",
+    "v": "water-tube",
+    "name": "Water tube",
+    "line": "",
+    "X": 322.0,
+    "Y": -1024.5,
+    "w": 24,
+    "h": 313,
+    "z": 17.5
+   },
+   {
+    "key": "air-tube",
+    "v": "air-tube",
+    "name": "Air tube",
+    "line": "",
+    "X": 296.0,
+    "Y": -1024.5,
+    "w": 24,
+    "h": 313,
+    "z": 17.5
+   },
+   {
     "key": "squirter",
     "v": "squirter",
     "name": "Squirter",
@@ -354,7 +398,11 @@ export const SETS = {
     "Y": -1099.1,
     "w": 139,
     "h": 471,
-    "z": 18
+    "z": 18,
+    "cover": [
+     "water-tube",
+     "air-tube"
+    ]
    },
    {
     "key": "straw",
@@ -368,6 +416,39 @@ export const SETS = {
     "z": 19
    },
    {
+    "key": "shaft",
+    "v": "shaft",
+    "name": "Shaft",
+    "line": "",
+    "X": 646.0,
+    "Y": -1090.5,
+    "w": 24,
+    "h": 205,
+    "z": 19.4
+   },
+   {
+    "key": "pol-motor",
+    "v": "motor",
+    "name": "Motor",
+    "line": "",
+    "X": 646.0,
+    "Y": -948.5,
+    "w": 68,
+    "h": 125,
+    "z": 19.5
+   },
+   {
+    "key": "gears",
+    "v": "gears",
+    "name": "Gears",
+    "line": "",
+    "X": 633.0,
+    "Y": -1208.5,
+    "w": 74,
+    "h": 81,
+    "z": 19.6
+   },
+   {
     "key": "polisher",
     "v": "polisher",
     "name": "Polisher",
@@ -376,7 +457,12 @@ export const SETS = {
     "Y": -1111.2,
     "w": 197,
     "h": 495,
-    "z": 20
+    "z": 20,
+    "cover": [
+     "pol-motor",
+     "shaft",
+     "gears"
+    ]
    }
   ]
  },

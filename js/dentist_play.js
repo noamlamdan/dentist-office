@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=57';
-import { makeButton } from './art.js?v=57';
-import { BTN, homeButton } from './braces_ui.js?v=57';
-import { t } from './lang.js?v=57';
-import { SETS } from './puzzle_sets.js?v=57';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=59';
+import { makeButton } from './art.js?v=59';
+import { BTN, homeButton } from './braces_ui.js?v=59';
+import { t } from './lang.js?v=59';
+import { SETS } from './puzzle_sets.js?v=59';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -47,7 +47,7 @@ const ORDER = ['chair', 'light', 'tools', 'xray'];
 const SHELVES = {
   light: [[['light-arm']], [['light-shade'], ['light-rim'], ['light-lens1', 'light-lens2', 'light-lens3'], ['light-hub', 'light-chip1', 'light-chip2', 'light-chip3']]],
   chair: [[['backrest'], ['pipe']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest'], ['wires']], [['leg-rest'], ['oil-tank', 'motor', 'pump', 'valve', 'computer'], ['foot-pedal']]],
-  tools: [[['tool-stand']], [['tool-tray'], ['squirter', 'straw', 'polisher', 'mirror']]],
+  tools: [[['tool-stand']], [['tool-tray'], ['squirter', 'water-tube', 'straw', 'air-tube', 'polisher', 'shaft', 'mirror'], ['suction-pump', 'suction-tube', 'pol-motor', 'gears']]],
   xray: [[['xray-column']], [['xray-screen']], [['xray-arm'], ['xray-base', 'xray-wheel1', 'xray-wheel2'], ['xray-head', 'xray-tube']], [['xray-beam']]],
 };
 defineScreen('puzzle', ({ view, tl }) => {
@@ -119,8 +119,8 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
     });
     sx += (c.w + G) * K;
   });
-  window.__puzzle = { homes, goals: Object.fromEntries(PCS.map(p => [p.key, at(p)])) };      // for the test script
   let placed = 0; const done = {};
+  window.__puzzle = { homes, goals: Object.fromEntries(PCS.map(p => [p.key, at(p)])), done: () => Object.keys(done).filter(k => !k.startsWith('at:')) };      // for the test script
   Promise.all(PCS.flatMap(p => [Assets.load(`art/puzzle/${p.key}.png`), Assets.load(`art/puzzle/${p.key}-s.png`)])).then(tex => {
     if (tl.dead) return;
     const loose = [];
@@ -131,6 +131,8 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
       p.eventMode = 'static'; p.cursor = 'pointer'; if (Math.max(part.w, part.h) * K < 90) {         // small pieces: an easy touch, but never reaching over a neighbour (a row of tiny pieces sits close together)
         const tiny = PCS.filter(o => o !== part && Math.max(o.w, o.h) * K < 90).map(o => Math.hypot(homes[o.key].x - home.x, homes[o.key].y - home.y));
         p.hitArea = new Circle(0, 0, Math.min(45, ...tiny.map(d_ => d_ / 2 - 1)) / K);
+      } else if (Math.min(part.w, part.h) * K < 44) {      // long thin pieces (a tube, a shaft, a pipe): a finger-wide place to press
+        const hw = Math.max(part.w, 44 / K), hh = Math.max(part.h, 44 / K); p.hitArea = new Rectangle(-hw / 2, -hh / 2, hw, hh);
       }
       p.on('pointerdown', e => {
         if (p.done || !live) return;
@@ -407,13 +409,14 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         const at = q => {
           const free = steps[step] && (steps[step].k === 'candy' || steps[step].k === 'drops');      // chasing things through the middle of the mouth: the tool never turns over, its tip stays just up and left of the finger
           const want = free ? false : L.rows === 1 ? true : low === null ? q.y > B.y : low ? q.y > B.y - 40 : q.y > B.y + 40;      // a little slack, so it does not flicker at the middle
-          if (want !== low) { low = want; sp.scale.y = low ? -0.62 : 0.62; tl.stop(sp); tl.tween(sp, { rotation: low ? -TOOL[k].lean : TOOL[k].lean }, 0.15, E.out); }
+          if (want !== low) { low = want; sp.scale.y = low ? -0.62 : 0.62; if (k === 'brush') sp.scale.x = low ? -0.62 : 0.62;      // (the brush on the bottom teeth: bristles on the right, same angle. Noam 2026-12-08)
+            tl.stop(sp); tl.tween(sp, { rotation: low ? -TOOL[k].lean : TOOL[k].lean }, 0.15, E.out); }
           sp.position.set(q.x + (TOOL[k].lean > 0 ? 60 : -60), q.y + (low ? 90 : -90));      // the finger holds the handle: the tip works just off it (to the right of it for the left-facing tools, whose handle trails left)
         };
         at(toolsC.toLocal(e.global));
         drag(e, {
           move(q) { at(q); },
-          end() { held = null; sp.scale.y = 0.62; tl.stop(sp); tl.tween(sp, { x: home.x, y: home.y, rotation: 0 }, 0.3, E.outBack); if (step < steps.length) ringOn(); },
+          end() { held = null; sp.scale.set(0.62); tl.stop(sp); tl.tween(sp, { x: home.x, y: home.y, rotation: 0 }, 0.3, E.outBack); if (step < steps.length) ringOn(); },
         });
       });
     });
@@ -482,7 +485,16 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         const ty = g.y - 130 * s * g.f;
         if (Math.hypot(p.x - g.x, p.y - ty) < 95 * s + 20) {
           g.prog += moved / (520 * s);
-          if (!g.fm) { g.fm = foamC.addChild(new Graphics()); for (let k = 0; k < 6; k++) g.fm.circle((k - 2.5) * 13 * s, ((k * 7) % 5 - 2) * 9 * s, (10 + (k * 3) % 5) * s).fill({ color: 0xffffff, alpha: 0.92 }).stroke({ width: 2, color: 0xdfe3e8 }); g.fm.position.set(g.x, ty - 30 * s * g.f); }
+          if (!g.fm) {                                 // toothbrush foam: a frothy ring of little bubbles round the tooth (not the polisher's few big blobs)
+            g.fm = foamC.addChild(new Graphics());
+            for (let k = 0; k < 26; k++) {
+              const a = k / 26 * Math.PI * 2, wob = ((k * 37) % 11) / 11, rx = (66 + 16 * wob) * s, ry = (88 + 18 * (((k * 53) % 7) / 7)) * s, rad = (7 + ((k * 29) % 9)) * s;
+              g.fm.circle(Math.cos(a) * rx, Math.sin(a) * ry, rad).fill({ color: 0xffffff, alpha: 0.96 });
+            }
+            for (let k = 0; k < 9; k++) g.fm.circle((((k * 41) % 13) / 13 - 0.5) * 150 * s, (((k * 17) % 11) / 11 - 0.5) * 200 * s, (3 + (k % 3) * 1.5) * s).fill({ color: 0xffffff, alpha: 0.9 });
+            for (let k = 0; k < 26; k += 3) { const a = k / 26 * Math.PI * 2; g.fm.circle(Math.cos(a) * 70 * s - 3 * s, Math.sin(a) * 92 * s - 3 * s, 2.2 * s).fill({ color: 0xbfe6ee, alpha: 0.9 }); }
+            g.fm.position.set(g.x, ty);
+          }
           g.fm.alpha = Math.min(1, g.prog); g.fm.scale.set(0.5 + 0.5 * Math.min(1, g.prog));
           if (moved > 2 && tick > 0.09) { tick = 0; sfx.plink(Math.floor(Math.random() * 4)); }
           if (g.prog >= 1) { sparkle({ x: g.x, y: ty }, [0xffffff, 0xf2e703], 5, 60); sfx.pop(1.3); foam.push({ g: g.fm, life: 1 }); }
