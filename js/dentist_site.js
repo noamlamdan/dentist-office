@@ -1,5 +1,5 @@
 // Going to the dentist: the opening page, which is also home. One big play button for the movie, and two smaller ones for the puzzle and the game,
-// which are not made yet: for now they only wobble. Built from the orthodontist site's opening page (Braces/site2/js/braces_site.js).
+// which are in dentist_play.js. Built from the orthodontist site's opening page (Braces/site2/js/braces_site.js).
 // The movie is its own page (movie/), because it stops for taps and drags; its home button comes back here.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
 import { Container, Graphics, Circle, COL, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js';
@@ -57,7 +57,7 @@ const openPage = ({ view, tl }) => {
   const next = 'movie';                               // the puzzle and the game are not made yet: the movie is always the big button
   let bx = L + 6;
   ['movie', 'puzzle', 'game'].forEach((k, n) => {
-    const onTap = k === 'movie' ? () => { location.href = 'movie/?play'; } : () => punch(tl, b, 0.14, 0.4);      // coming later: a little wobble for now
+    const onTap = k === 'movie' ? () => { location.href = 'movie/?play'; } : k === 'puzzle' ? () => go('puzzle') : () => go('game', { round: 1 });
     const big = k === next, r = big ? 104 : 64;
     const b = view.addChild(makeButton(tl, { ...BTN[k], r, onTap }));
     b.position.set(bx + r, PY + (big || !next ? 0 : 10)); b.scale.set(0);
