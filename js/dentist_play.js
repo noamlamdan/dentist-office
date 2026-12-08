@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=21';
-import { makeButton } from './art.js?v=21';
-import { BTN, homeButton } from './braces_ui.js?v=21';
-import { t } from './lang.js?v=21';
-import { SETS } from './puzzle_sets.js?v=21';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=26';
+import { makeButton } from './art.js?v=26';
+import { BTN, homeButton } from './braces_ui.js?v=26';
+import { t } from './lang.js?v=26';
+import { SETS } from './puzzle_sets.js?v=26';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -19,7 +19,7 @@ const endButtons = (tl, ui, items, x, y) => items.forEach(([k, onTap], n) => {
 });
 
 // ---------- the voice: whatever the words at the top say is also said aloud (Noam 2026-12-08: "we always need audio") ----------
-const SAY = ['polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'choose', ...Object.keys(SETS).flatMap(k => ['start_' + k, 'done_' + k])];
+const SAY = ['polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', 'choose', ...Object.keys(SETS).flatMap(k => ['start_' + k, 'done_' + k])];
 loadClips(Object.fromEntries(SAY.map(k => ['say_' + k, `voice/say_${k}.mp3`])));
 let voiceH = null, voiceId = 0;
 async function speak(...keys) {                  // one line after another; a new call cuts the old one off
@@ -183,14 +183,38 @@ const TOOL = {
   mirror: { tip: [0.1, 0.5], lean: 0.785, face: FACE_AT.mirror }, polisher: { tip: [0.84, 0.06], lean: -0.785, face: FACE_AT.polisher },
   squirter: { tip: [0.8, 0.04], lean: -0.785, face: FACE_AT.squirter }, straw: { tip: [0.84, 0.04], lean: -0.785, face: FACE_AT.straw },
 };
+TOOL.floss = { lean: -0.785, draw() {              // a floss pick: a little fork with the floss across it; the floss is its working end
+  const c = new Container(), g = c.addChild(new Graphics());
+  g.roundRect(-13, 62, 26, 300, 13).fill(0x2fb5a3);
+  g.moveTo(-40, -6).lineTo(-40, 40).quadraticCurveTo(-40, 70, 0, 70).quadraticCurveTo(40, 70, 40, 40).lineTo(40, -6).stroke({ width: 16, color: 0x2fb5a3, cap: 'round', join: 'round' });
+  g.moveTo(-40, 0).lineTo(40, 0).stroke({ width: 6, color: 0xffffff, cap: 'round' });
+  return c;
+} };
+TOOL.brush = { lean: -0.785, draw() {              // a toothbrush: the bristles are its working end
+  const c = new Container(), g = c.addChild(new Graphics());
+  for (let i = 0; i < 5; i++) g.roundRect(-34, -62 + i * 26, 44, 20, 9).fill(0xffffff);
+  g.roundRect(0, -74, 34, 150, 16).fill(0x783382).roundRect(4, 60, 26, 330, 13).fill(0x783382).roundRect(4, 160, 26, 120, 13).fill(0xf186b5);
+  c.pivot.set(-30, 0);
+  return c;
+} };
 const STEP = {
+  floss: { tool: 'floss', key: 'say_floss', words: 'Time to floss! Slide the floss up and down between the teeth.' },
+  brush: { tool: 'brush', key: 'say_brush', words: 'Now it’s time to brush! Make little circles on every tooth, before the sand runs out.' },
+  bugs: { tool: 'polisher', key: 'say_bugs', words: 'Look, sugar bugs! Catch them with the polisher.' },
   mirror: { tool: 'mirror', key: 'say_mirror', words: 'Some spots are hiding. Drag the mirror over the teeth to find them.' },
   food: { tool: 'squirter', key: 'say_food', words: 'Food is stuck between the teeth! Drag the squirter over it to wash it out.' },
   polish: { tool: 'polisher', key: 'say_polish', words: 'Sticky spots on Yeti’s teeth! Drag the polisher over each spot to rub it away.' },
   wash: { tool: 'squirter', key: 'say_squirt', words: 'Bubbles! Drag the squirter over them to wash them off.' },
   straw: { tool: 'straw', key: 'say_straw', words: 'Now drag the little straw into the water to drink it up.' },
 };
-const levelOf = n => ({ n: [3, 4, 5, 4, 5, 5][Math.min(n, 6) - 1], rows: n >= 4 ? 2 : 1, hidden: n >= 2, food: n >= 3, sticky: n >= 5, extra: n >= 6 });
+// After level 5 the game keeps changing (Noam 2026-12-08: "after 5 stars it gets repetitive"): flossing between the teeth, a toothbrush round
+// against a sand timer (no losing: finish in time and the sticker is gold; if the sand runs out it just turns over), and sugar bugs that wander
+// and have to be caught. From level 6 the rounds rotate through five different plans.
+const LATER = [['mirror', 'floss', 'polish', 'wash', 'straw'], ['brush', 'wash', 'straw'], ['bugs', 'polish', 'wash', 'straw'], ['floss', 'polish', 'brush', 'wash', 'straw'], ['mirror', 'food', 'bugs', 'polish', 'wash', 'straw']];
+function levelOf(n) {
+  const plan = n === 1 ? ['polish', 'wash', 'straw'] : n === 2 ? ['mirror', 'polish', 'wash', 'straw'] : n <= 5 ? ['mirror', 'food', 'polish', 'wash', 'straw'] : LATER[(n - 6) % LATER.length];
+  return { n: n <= 6 ? [3, 4, 5, 4, 5, 5][n - 1] : 4 + (n % 2), rows: n >= 4 ? 2 : 1, sticky: n >= 5, extra: n >= 6 && n % 2 === 0, plan, hidden: plan.includes('mirror'), food: plan.includes('food') };
+}
 export const savedLevel = () => { try { return Math.max(1, Number(localStorage.getItem('dentist-game-level')) || 1); } catch (e) { return 1; } };
 const STICKER = [0xf2e703, 0xf186b5, 0xf7931e, 0x2fb5a3, 0x783382, 0x3f9be0];
 function starShape(r, c) {
@@ -209,13 +233,15 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   win.addChild(new Graphics().circle(B.x, B.y, B.r).fill(INK));
   const s = L.rows === 2 ? Math.min(0.95, 600 / (L.n * 178)) : Math.min(1.45, 600 / (L.n * 178));
   const gumY = L.rows === 2 ? B.y + 215 : B.y + 150, baseLo = gumY + 34 * s, baseUp = B.y - 215 - 34 * s;
-  const teeth = [], spots = [], foam = [], bits = [];
+  const teeth = [], spots = [], foam = [], bits = [], gaps = [], bugs = [];
   const teethC = win.addChild(new Container()), bitsC = win.addChild(new Container()), dirt = win.addChild(new Container());
   const rows = L.rows === 2 ? [[baseLo, 1], [baseUp, -1]] : [[baseLo, 1]];
   rows.forEach(([base, f], r) => {
     for (let i = 0; i < L.n; i++) {
       const tx = B.x + (i - (L.n - 1) / 2) * 178 * s, g = teethC.addChild(toothShape(s, f)); g.position.set(tx, base); teeth.push(g);
+      g.f = f; g.prog = 0;
       [[-36, -176], [40, -160], [-4, -84], [30, -92]].forEach(([dx, dy], k) => {
+        if (!L.plan.includes('polish')) return;
         if (k === 3 && !L.extra) return;
         if (k === 2 && !L.extra && (i + r) % 2) return;
         if (round === 1 && k === 1 && i === 1) return;
@@ -230,6 +256,11 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         }
         spots.push(sp);
       });
+      if (L.plan.includes('floss') && i < L.n - 1) {     // plaque hiding between two teeth, where only floss can reach
+        const b = bitsC.addChild(new Graphics());
+        for (let k = 0; k < 3; k++) b.circle((k % 2 ? 3 : -3) * s, (-150 + k * 42) * s * f, 8 * s).fill(0xe7d36a);
+        b.position.set(tx + 89 * s, base); gaps.push({ g: b, x: tx + 89 * s, y0: Math.min(base - 210 * s * f, base - 30 * s * f), y1: Math.max(base - 210 * s * f, base - 30 * s * f), life: 1 });
+      }
       if (L.food && i < L.n - 1) {                   // a bit of food wedged between two teeth, by the gum
         const b = bitsC.addChild(new Graphics()), c = [0xf7931e, 0x63bd7d, 0xec7059][(i + r) % 3];
         b.roundRect(-13 * s, -20 * s, 26 * s, 40 * s, 9 * s).fill(c); b.rotation = ((i % 2) - 0.5) * 0.5;
@@ -252,14 +283,35 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   const stripAt = k => ({ x: cx + 330 + (k % 8) * 56, y: 838 });
   for (let k = Math.max(0, earned - 8); k < earned; k++) { const st = strip.addChild(starShape(20, STICKER[k % STICKER.length])); const q = stripAt(k - Math.max(0, earned - 8)); st.position.set(q.x, q.y); }
   // this level's steps, and the tools it needs
-  const steps = [...(spots.some(q => q.hidden) ? ['mirror'] : []), ...(bits.length ? ['food'] : []), 'polish', 'wash', 'straw'].map(k => ({ k, ...STEP[k] }));
-  const names = ['mirror', 'polisher', 'squirter', 'straw'].filter(k => steps.some(q => q.tool === k));
+  const steps = L.plan.map(k => ({ k, ...STEP[k] }));
+  const names = ['mirror', 'floss', 'polisher', 'brush', 'squirter', 'straw'].filter(k => steps.some(q => q.tool === k));
+  // the sugar bugs: little round fellows that wander over the teeth; they wait out of sight until their turn
+  const bugsC = win.addChild(new Container()); bugsC.visible = false;
+  if (L.plan.includes('bugs')) for (let i = 0; i < Math.min(7, 3 + Math.floor(round / 3)); i++) {
+    const tg = teeth[(i * 3 + 1) % teeth.length], g = bugsC.addChild(new Graphics()), r = 19 * s;
+    g.circle(0, 0, r).fill(0x783382).circle(-r * 0.38, -r * 0.15, r * 0.3).fill(0xffffff).circle(r * 0.38, -r * 0.15, r * 0.3).fill(0xffffff)
+      .circle(-r * 0.34, -r * 0.12, r * 0.14).fill(0x000000).circle(r * 0.42, -r * 0.12, r * 0.14).fill(0x000000);
+    g.moveTo(-r * 0.3, r * 0.42).quadraticCurveTo(0, r * 0.7, r * 0.3, r * 0.42).stroke({ width: 3 * s, color: 0xffffff, cap: 'round' });
+    bugs.push({ g, life: 1, bx: tg.x, by: tg.y - 130 * s * tg.f, ph: i * 1.7, sp: 0.9 + 0.06 * Math.min(round, 14) + (i % 3) * 0.15 });
+  }
+  // the sand timer of the toothbrush round
+  const glass = ui.addChild(new Graphics()); glass.position.set(cx + 190, 250);      // clear of the words at the top glass.visible = false;
+  let sand = 0, sandOn = false, late = false; const SAND_T = Math.max(14, teeth.length * 3.2);
+  const drawGlass = () => {
+    const f = Math.min(1, sand / SAND_T), w = 40, h = 58;
+    glass.clear().moveTo(-w, -h).lineTo(w, -h).lineTo(4, 0).lineTo(w, h).lineTo(-w, h).lineTo(-4, 0).closePath().fill(0xffffff);
+    const a = 1 - f; if (a > 0.02) glass.moveTo(-(w - 8) * a - 2, -(h - 8) * a).lineTo((w - 8) * a + 2, -(h - 8) * a).lineTo(2, -3).lineTo(-2, -3).closePath().fill(0xf2a900);
+    if (f > 0.02) glass.moveTo(-(w - 8), h - 6).lineTo(w - 8, h - 6).lineTo((w - 8) * (1 - f), h - 6 - (h - 14) * f).lineTo(-(w - 8) * (1 - f), h - 6 - (h - 14) * f).closePath().fill(0xf2a900);
+    glass.roundRect(-w - 6, -h - 10, 2 * w + 12, 12, 6).fill(INK).roundRect(-w - 6, h - 2, 2 * w + 12, 12, 6).fill(INK);
+  };
   let step = -1, ring = null, held = null; const tools = {};
-  Promise.all(names.map(k => Assets.load(`art/puzzle/${k}.png`))).then(tex => {
+  Promise.all(names.map(k => TOOL[k].draw ? null : Assets.load(`art/puzzle/${k}.png`))).then(tex => {
+    const gapX = Math.min(160, 520 / Math.max(1, names.filter(k => k !== 'mirror').length - 1));
     if (tl.dead) return;
     let col = 0;
     names.forEach((k, i) => {
-      const sp = toolsC.addChild(new Sprite(tex[i])); sp.anchor.set(...TOOL[k].tip); sp.scale.set(0.62);
+      const sp = toolsC.addChild(TOOL[k].draw ? TOOL[k].draw() : new Sprite(tex[i])); if (sp.anchor) sp.anchor.set(...TOOL[k].tip); sp.scale.set(0.62);
+      if (TOOL[k].face) {
       // its face: the drawn one is covered in the body's colour, and a new one rides along, always the right way up
       const F = TOOL[k].face, fpt = { x: F.x - TOOL[k].tip[0] * F.W, y: F.y - TOOL[k].tip[1] * F.H };
       sp.addChild(new Graphics().roundRect(fpt.x - F.w / 2, fpt.y - F.h / 2, F.w, F.h, 8).fill(parseInt(F.col, 16)));
@@ -267,7 +319,10 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
       face.circle(-8.5, -2.5, 3.4).fill(0x000000).circle(8.5, -2.5, 3.4).fill(0x000000).ellipse(-17, 4, 5.6, 3.4).fill(0xf87964).ellipse(17, 4, 5.6, 3.4).fill(0xf87964);
       face.moveTo(-4.5, 3).quadraticCurveTo(0, 9, 4.5, 3).stroke({ width: 2.3, color: 0x000000, cap: 'round' });
       tl.every(() => { if (sp.destroyed || face.destroyed) return; toolsC.addChild(face); face.position.copyFrom(toolsC.toLocal(sp.toGlobal(fpt))); face.alpha = sp.alpha; });
-      const home = k === 'mirror' ? { x: cx + 330, y: 690 } : { x: cx + 350 + (col++) * 160, y: 300 }; sp.position.set(home.x, home.y);
+      }
+      const home = k === 'mirror' ? { x: cx + 330, y: 690 } : { x: cx + 350 + (col++) * gapX - (TOOL[k].draw ? 55 : 0), y: 300 };
+      if (TOOL[k].draw) sp.hitArea = new Rectangle(-75, -90, 150, 490);      // thin things, easy to grab (a drawn tool stands under its tip; the others hang left of theirs)
+      sp.position.set(home.x, home.y);
       sp.eventMode = 'static'; sp.cursor = 'pointer';
       const tool = { k, sp, home }; tools[k] = tool;
       sp.on('pointerdown', e => {
@@ -288,8 +343,9 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         });
       });
     });
+    window.__game = { steps: steps.map(q => q.k), tools: steps.map(q => q.tool), homes: Object.fromEntries(Object.values(tools).map(q => [q.k, q.home])) };      // for the test script
     next(true);
-  }).catch(() => {});
+  }).catch(e => console.error(e));
   function ringOn() {
     if (ring) ring.stop(); ring = null;
     const tool = steps[step] && tools[steps[step].tool]; if (!tool || held === tool) return;
@@ -300,6 +356,8 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     if (step >= steps.length) return finish();
     const st = steps[step];
     Object.values(tools).forEach(q => { q.sp.alpha = q.k === st.tool ? 1 : 0.4; });
+    if (st.k === 'bugs') { bugsC.visible = true; bugs.forEach((q, i) => { q.g.scale.set(0); tl.wait(i * 0.08).then(() => tl.tween(q.g, { s: 1 }, 0.3, E.outBack)); }); }
+    if (st.k === 'brush') { glass.visible = true; sand = 0; sandOn = false; late = false; drawGlass(); }
     tell(st.words);
     const keys = [st.key];
     if (first && round === 4) keys.unshift('say_top');                    // the first time both rows show
@@ -307,13 +365,58 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     speak(...keys);
     ringOn();
   }
-  let tick = 0, tw = 0;
+  let tick = 0, tw = 0, last = null;
   tl.every(dt => {
     tick += dt; tw += dt;
+    for (const q of bugs) if (q.life > 0) q.g.position.set(q.bx + Math.sin(tw * q.sp + q.ph) * 70 * s, q.by + Math.cos(tw * q.sp * 1.3 + q.ph) * 46 * s);
+    if (sandOn && steps[step] && steps[step].k === 'brush') {
+      sand += dt; drawGlass();
+      if (sand >= SAND_T) { sand = 0; late = true; tell('Almost there! Keep brushing.'); speak('say_almost'); tl.tween(glass, { rotation: glass.rotation + Math.PI }, 0.5, E.outBack); }
+    }
+    const moved = held && last ? Math.hypot(held.sp.x - last.x, held.sp.y - last.y) : 0, dyMoved = held && last ? Math.abs(held.sp.y - last.y) : 0;
+    last = held ? { x: held.sp.x, y: held.sp.y } : null;
     for (const q of spots) if (q.tw) { q.tw.alpha = 0.35 + 0.65 * Math.abs(Math.sin(tw * 2.2 + q.g.x * 0.03)); q.tw.rotation = tw * 0.8; }
     if (!held || step >= steps.length || held.k !== steps[step].tool) return;            // only the tool whose turn it is does anything
     const p = held.sp.position, mode = steps[step].k;
-    if (mode === 'mirror') {
+    if (mode === 'floss') {
+      let left = 0;
+      for (const q of gaps) {
+        if (q.life <= 0) continue;
+        if (Math.abs(p.x - q.x) < 34 * s + 16 && p.y > q.y0 - 40 && p.y < q.y1 + 40) {
+          q.life -= dyMoved / (330 * s); q.g.alpha = Math.max(0.15, q.life);
+          if (dyMoved > 2 && tick > 0.1) { tick = 0; sfx.plink(1 + Math.floor(Math.random() * 3)); }
+          if (q.life <= 0) { q.g.visible = false; sparkle({ x: q.x, y: (q.y0 + q.y1) / 2 }, [0xffffff, 0xf2e703], 5, 60); sfx.pop(1.2); }
+        }
+        if (q.life > 0) left++;
+      }
+      if (!left) next();
+    } else if (mode === 'brush') {
+      sandOn = true; let left = 0;
+      for (const g of teeth) {
+        if (g.prog >= 1) continue;
+        const ty = g.y - 130 * s * g.f;
+        if (Math.hypot(p.x - g.x, p.y - ty) < 95 * s + 20) {
+          g.prog += moved / (520 * s);
+          if (!g.fm) { g.fm = foamC.addChild(new Graphics()); for (let k = 0; k < 6; k++) g.fm.circle((k - 2.5) * 13 * s, ((k * 7) % 5 - 2) * 9 * s, (10 + (k * 3) % 5) * s).fill({ color: 0xffffff, alpha: 0.92 }).stroke({ width: 2, color: 0xdfe3e8 }); g.fm.position.set(g.x, ty - 30 * s * g.f); }
+          g.fm.alpha = Math.min(1, g.prog); g.fm.scale.set(0.5 + 0.5 * Math.min(1, g.prog));
+          if (moved > 2 && tick > 0.09) { tick = 0; sfx.plink(Math.floor(Math.random() * 4)); }
+          if (g.prog >= 1) { sparkle({ x: g.x, y: ty }, [0xffffff, 0xf2e703], 5, 60); sfx.pop(1.3); foam.push({ g: g.fm, life: 1 }); }
+        }
+        if (g.prog < 1) left++;
+      }
+      if (!left) { sandOn = false; tl.tween(glass, { alpha: 0 }, 0.4); next(); }
+    } else if (mode === 'bugs') {
+      let left = 0;
+      for (const q of bugs) {
+        if (q.life <= 0) continue;
+        if (Math.hypot(p.x - q.g.x, p.y - q.g.y) < 50 * s + 26) {
+          q.life -= dt * 3.2; q.g.rotation += dt * 14;
+          if (q.life <= 0) { sfx.pop(1.4); sparkle({ x: q.g.x, y: q.g.y }, [0xffffff, 0x783382], 6, 70); tl.tween(q.g, { s: 0, alpha: 0 }, 0.2).then(() => { q.g.visible = false; }); }
+        }
+        if (q.life > 0) left++;
+      }
+      if (!left) next();
+    } else if (mode === 'mirror') {
       let left = 0;
       for (const q of spots) {
         if (!q.hidden) continue;
@@ -382,12 +485,14 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     teeth.forEach((g, i) => tl.wait(i * 0.07).then(() => { punch(tl, g, 0.1, 0.4); sparkle({ x: g.x, y: g.y }, [0xffffff, 0xf2e703], 4, 70); sfx.plink(i % 6 + 2); }));
     await tl.wait(0.8);
     try { localStorage.setItem('dentist-game-done', '1'); localStorage.setItem('dentist-game-level', String(round + 1)); localStorage.setItem('dentist-stickers', String(earned + 1)); } catch (e) {}
-    confetti(); sfx.fanfare(); tell('Shiny teeth, Yeti! You earned a sticker!'); speak('say_shiny', 'say_sticker');
+    const gold = L.plan.includes('brush') && !late;
+    confetti(); sfx.fanfare(); tell(gold ? 'Shiny teeth, Yeti! Wow, you earned a gold sticker!' : 'Shiny teeth, Yeti! You earned a sticker!'); speak('say_shiny', gold ? 'say_gold' : 'say_sticker');
     // the sticker: it pops up big, then flies to its place in the row
-    const st = ui.addChild(starShape(70, STICKER[earned % STICKER.length])); st.position.set(cx + 470, 300); st.scale.set(0);
+    const st = ui.addChild(starShape(gold ? 92 : 70, gold ? 0xffc21f : STICKER[earned % STICKER.length])); st.position.set(cx + 470, 300); st.scale.set(0);
+    if (gold) sparkle({ x: cx + 470, y: 300 }, [0xffffff, 0xffc21f], 14, 190);
     await tl.tween(st, { s: 1 }, 0.45, E.outBack); await tl.wait(0.7);
     const q = stripAt(Math.min(earned, 7)); if (earned >= 8) strip.children.forEach(c => tl.tween(c, { x: c.x - 56 }, 0.3));
-    tl.tween(st, { x: q.x, y: q.y, s: 20 / 70 }, 0.5, E.out); sfx.chime();
+    tl.tween(st, { x: q.x, y: q.y, s: 20 / (gold ? 92 : 70) }, 0.5, E.out); sfx.chime();
     // Noam 2026-12-08: no buttons between levels ("it feels like the game is over"): the next, harder mouth simply comes. Home is always top left.
     await tl.wait(2.2);
     if (!tl.dead) go('game', { round: round + 1 });
