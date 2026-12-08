@@ -3,14 +3,14 @@
 // Chair and tools pieces are the 91 app puzzle's (the chair's inside pieces, tank to computer, are cut from the movie by make_chair_inside.py); light and X-ray pieces are cut from the movie's drawings by make_pieces.py.
 export const SETS = {
  "light": {
-  "name": "light",
+  "name": "dental light",
   "pieces": [
    {
     "key": "light-arm",
     "v": "light-arm",
     "name": "Arm",
     "line": "The arm holds the light up and lets it swing over you.",
-    "X": 2191.6,
+    "X": 2191.5,
     "Y": 483.0,
     "w": 829,
     "h": 618,
@@ -127,7 +127,7 @@ export const SETS = {
   ]
  },
  "chair": {
-  "name": "chair",
+  "name": "dentist chair",
   "pieces": [
    {
     "key": "lift-piston",
@@ -309,7 +309,7 @@ export const SETS = {
   ]
  },
  "tools": {
-  "name": "tools",
+  "name": "dentist tools",
   "pieces": [
    {
     "key": "tool-stand",

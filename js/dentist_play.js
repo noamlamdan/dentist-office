@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=49';
-import { makeButton } from './art.js?v=49';
-import { BTN, homeButton } from './braces_ui.js?v=49';
-import { t } from './lang.js?v=49';
-import { SETS } from './puzzle_sets.js?v=49';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=51';
+import { makeButton } from './art.js?v=51';
+import { BTN, homeButton } from './braces_ui.js?v=51';
+import { t } from './lang.js?v=51';
+import { SETS } from './puzzle_sets.js?v=51';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -59,11 +59,13 @@ defineScreen('puzzle', ({ view, tl }) => {
   cap().classList.remove('on');
   let picked = false;
   ORDER.forEach((k, n) => {
-    const c = view.addChild(new Container()), x = cx + (n % 2 ? 1 : -1) * 330, y = n < 2 ? 328 : 692, BW = 600, BH = 344;      // two rows of two: that is as big as four pictures can be (cut tight, each fills its place)
+    // Noam 2026-12-08: "Go back to showing the 4 puzzles in circles, but just make them bigger": two rows of two, each circle 190 across its
+    // radius (they were 140), the picture filling it
+    const c = view.addChild(new Container()), x = cx + (n % 2 ? 1 : -1) * 215, y = n < 2 ? 252 : 662, r = 190;
     c.position.set(x, y);
-    c.addChild(new Graphics().ellipse(0, BH / 2 - 6, BW * 0.42, 20).fill(0x6fbaba));
-    Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5, 1); sp.position.set(0, BH / 2); sp.scale.set(Math.min(BW / tex.width, BH / tex.height)); }).catch(() => {});
-    c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = new Rectangle(-BW / 2 - 14, -BH / 2 - 10, BW + 28, BH + 40);
+    c.addChild(new Graphics().circle(0, r * 0.07, r).fill(0x6fbaba)), c.addChild(new Graphics().circle(0, 0, r).fill(BG).stroke({ width: 9, color: 0xffffff }));
+    Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5); sp.scale.set(Math.min(r * 1.3 / tex.width, r * 1.3 / tex.height)); }).catch(() => {});
+    c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = new Circle(0, 0, r * 1.05);
     c.on('pointerdown', () => { if (!picked) { sfx.tap(); tl.tween(c, { s: 0.95 }, 0.08); } });
     c.on('pointertap', async () => {
       if (picked) return; picked = true;
