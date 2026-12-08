@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=17';
-import { makeButton } from './art.js?v=17';
-import { BTN, homeButton } from './braces_ui.js?v=17';
-import { t } from './lang.js?v=17';
-import { SETS } from './puzzle_sets.js?v=17';
+import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=19';
+import { makeButton } from './art.js?v=19';
+import { BTN, homeButton } from './braces_ui.js?v=19';
+import { t } from './lang.js?v=19';
+import { SETS } from './puzzle_sets.js?v=19';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -42,6 +42,14 @@ const tell = words => { cap().textContent = t(words); cap().classList.add('on');
 // Noam 2026-12-08: four puzzles, one for each thing in the office, and a first screen to choose from: the light, the chair, the tools,
 // the X-ray machine.
 const ORDER = ['light', 'chair', 'tools', 'xray'];
+// Where the loose pieces wait: one neat rectangle for each puzzle. A shelf is columns side by side; a column is rows top to bottom; a row is
+// pieces left to right. Columns share one height and rows share their column's width, so every edge is flush.
+const SHELVES = {
+  light: [[['light-arm']], [['light-shade'], ['light-rim'], ['light-lens1', 'light-lens2', 'light-lens3'], ['light-hub', 'light-chip1', 'light-chip2', 'light-chip3']]],
+  chair: [[['backrest']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest']], [['leg-rest'], ['foot-pedal']]],
+  tools: [[['tool-stand']], [['tool-tray'], ['squirter', 'straw', 'polisher', 'mirror']]],
+  xray: [[['xray-column']], [['xray-screen']], [['xray-arm'], ['xray-base', 'xray-wheel1', 'xray-wheel2'], ['xray-head', 'xray-tube']]],
+};
 defineScreen('puzzle', ({ view, tl }) => {
   const { cx } = stage;
   view.addChild(new Graphics().rect(-400, -400, 2400, 1700).fill(BG));
@@ -50,7 +58,7 @@ defineScreen('puzzle', ({ view, tl }) => {
   ORDER.forEach((k, n) => {
     const c = view.addChild(new Container()), x = cx + (n - 1.5) * 330, y = 500, r = 140;
     c.position.set(x, y);
-    c.addChild(new Graphics().circle(0, r * 0.09, r).fill(0x6fbaba)), c.addChild(new Graphics().circle(0, 0, r).fill(0xffffff));
+    c.addChild(new Graphics().circle(0, r * 0.09, r).fill(0x6fbaba)), c.addChild(new Graphics().circle(0, 0, r).fill(BG).stroke({ width: 8, color: 0xffffff }));      // on the page's own teal (Noam 2026-12-08: on white they did not show)
     Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5); sp.scale.set(Math.min(180 / tex.width, 180 / tex.height)); }).catch(() => {});
     c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = new Circle(0, 0, r * 1.1);
     c.on('pointerdown', () => { sfx.tap(); tl.tween(c, { s: 0.94 }, 0.08); });
@@ -65,8 +73,8 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
   const ghosts = view.addChild(new Container()), built = view.addChild(new Container()), shelf = view.addChild(new Container()), ui = view.addChild(new Container());
   built.sortableChildren = true; ghosts.sortableChildren = true;
   homeButton(tl, ui);
-  // back to the four choices: a small button under home
-  const back = ui.addChild(makeButton(tl, { ...BTN.puzzle, r: 46, onTap: () => go('puzzle') })); back.position.set(78, 190);
+  // back to the four choices: bottom left, where the movie page has its Intro and Inventions buttons (Noam 2026-12-08)
+  const back = ui.addChild(makeButton(tl, { ...BTN.puzzle, r: 46, onTap: () => go('puzzle') })); back.position.set(78, 824);
   tell(`Build the ${set.name}! Drag each part to its place.`); speak('say_start_' + key);
   // the name bubble: white, with a little tail, the same as the Intro and Inventions buttons' on the movie page
   const bub = ui.addChild(new Container()), bubG = bub.addChild(new Graphics()), bubT = bub.addChild(label('', 26)); bub.visible = false; let bubId = 0;
@@ -79,21 +87,25 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
   // sizes: the finished machine on the left, the loose pieces in one tight rectangle on the right; both shrink together until they fit
   const x0 = Math.min(...PCS.map(p => p.X - p.w / 2)), x1 = Math.max(...PCS.map(p => p.X + p.w / 2)), y0 = Math.min(...PCS.map(p => p.Y - p.h / 2)), y1 = Math.max(...PCS.map(p => p.Y + p.h / 2));
   const leftW = cx - 150, leftH = 640, rightW = stage.W - cx - 80, rightH = 660;
-  let K = Math.min(leftW / (x1 - x0), leftH / (y1 - y0), 0.5), rows, W_;
-  const pack = () => {                            // tallest first, into rows no wider than the space
-    const list = [...PCS].sort((a, b) => b.h - a.h); rows = [];
-    for (const p of list) { let r = rows.find(r_ => r_.w + p.w * K + 12 <= rightW); if (!r) { r = { w: 0, h: 0, items: [] }; rows.push(r); } r.w += p.w * K + (r.items.length ? 12 : 0); r.h = Math.max(r.h, p.h * K); r.items.push(p); }
-    W_ = Math.max(...rows.map(r => r.w));
-    return rows.reduce((a, r) => a + r.h, 0) + 14 * (rows.length - 1);
-  };
-  let total = pack(); for (let i = 0; i < 30 && total > rightH; i++) { K *= 0.95; total = pack(); }
+  const byKey = Object.fromEntries(PCS.map(p => [p.key, p])), G = 26;      // G: the gap between pieces, in art px
+  const cols = SHELVES[key].map(rows => {
+    const rs = rows.map(r => ({ items: r.map(k => byKey[k]), w: r.reduce((a, k) => a + byKey[k].w, 0) + G * (r.length - 1), h: Math.max(...r.map(k => byKey[k].h)) }));
+    return { rows: rs, w: Math.max(...rs.map(r => r.w)), h: rs.reduce((a, r) => a + r.h, 0) + G * (rs.length - 1) };
+  });
+  const SW = cols.reduce((a, c) => a + c.w, 0) + G * (cols.length - 1), SH = Math.max(...cols.map(c => c.h));
+  const K = Math.min(leftW / (x1 - x0), leftH / (y1 - y0), rightW / SW, rightH / SH, 0.5);
   const at = p => ({ x: 130 + leftW / 2 + (p.X - (x0 + x1) / 2) * K, y: 470 + (p.Y - (y0 + y1) / 2) * K });
-  const homes = {}; let yy = 480 - total / 2;
-  rows.forEach(r => {
-    const natural = r.items.reduce((a, p) => a + p.w * K, 0), gap = r.items.length > 1 ? Math.min(40, (W_ - natural) / (r.items.length - 1)) : 0;
-    let x = stage.W - 50 - W_ + (W_ - natural - gap * (r.items.length - 1)) / 2;
-    r.items.forEach(p => { homes[p.key] = { x: x + p.w * K / 2, y: yy + r.h - p.h * K / 2 }; x += p.w * K + gap; });
-    yy += r.h + 14;
+  const homes = {}; let sx = stage.W - 50 - SW * K; const sy = 480 - SH * K / 2;
+  cols.forEach(c => {
+    const vgap = c.rows.length > 1 ? (SH - c.rows.reduce((a, r) => a + r.h, 0)) / (c.rows.length - 1) : 0;
+    let y = c.rows.length > 1 ? 0 : (SH - c.h) / 2;
+    c.rows.forEach(r => {
+      const nat = r.items.reduce((a, p) => a + p.w, 0), hgap = r.items.length > 1 ? (c.w - nat) / (r.items.length - 1) : 0;
+      let x = r.items.length > 1 ? 0 : (c.w - nat) / 2;
+      r.items.forEach(p => { homes[p.key] = { x: sx + (x + p.w / 2) * K, y: sy + (y + r.h - p.h / 2) * K }; x += p.w + hgap; });
+      y += r.h + vgap;
+    });
+    sx += (c.w + G) * K;
   });
   window.__puzzle = { homes, goals: Object.fromEntries(PCS.map(p => [p.key, at(p)])) };      // for the test script
   let placed = 0; const done = {};
