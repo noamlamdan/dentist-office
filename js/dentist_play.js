@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=8';
-import { makeButton } from './art.js?v=8';
-import { BTN, homeButton } from './braces_ui.js?v=8';
-import { t } from './lang.js?v=8';
-import { PIECES } from './puzzle_pieces.js?v=8';
+import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=13';
+import { makeButton } from './art.js?v=13';
+import { BTN, homeButton } from './braces_ui.js?v=13';
+import { t } from './lang.js?v=13';
+import { PIECES } from './puzzle_pieces.js?v=13';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -18,14 +18,24 @@ const endButtons = (tl, ui, items, x, y) => items.forEach(([k, onTap], n) => {
   tl.wait(0.2 + n * 0.12).then(() => tl.tween(b, { s: 1 }, 0.4, E.outBack));
 });
 
-// ---------- the puzzle ----------
-loadClips(Object.fromEntries(PIECES.map(p => ['name_' + p.key, `voice/${p.key}.mp3`])));
-let naming = null, nameId = 0;
-function sayName(key) {
-  const id = ++nameId;
-  if (naming) naming.stop(); naming = null;
-  playClip('name_' + key).then(h => { if (id === nameId) naming = h; else h && h.stop(); }).catch(() => {});
+// ---------- the voice: whatever the words at the top say is also said aloud (Noam 2026-12-08: "we always need audio") ----------
+const SAY = ['build', 'built', 'polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker'];
+loadClips(Object.fromEntries(SAY.map(k => ['say_' + k, `voice/say_${k}.mp3`])));
+let voiceH = null, voiceId = 0;
+async function speak(...keys) {                  // one line after another; a new call cuts the old one off
+  const id = ++voiceId;
+  if (voiceH) voiceH.stop(); voiceH = null;
+  for (const k of keys) {
+    const h = await playClip(k).catch(() => null);
+    if (id !== voiceId) { h && h.stop(); return; }
+    voiceH = h;
+    await new Promise(r => setTimeout(r, ((h && h.dur) || 0) * 1000 + 150));
+    if (id !== voiceId) return;
+  }
 }
+
+// ---------- the puzzle ----------
+loadClips(Object.fromEntries(PIECES.flatMap(p => [['name_' + p.key, `voice/${p.key}.mp3`], ['line_' + p.key, `voice/line_${p.key}.mp3`]])));
 // Noam 2026-12-08: empty places are solid (the darker teal), like the app's; the loose pieces pack into one tight rectangle; a piece's name
 // pops up in a little bubble when it is touched (no big title); with the captions on, a line says what the piece does.
 const tell = words => { cap().textContent = t(words); cap().classList.add('on'); };       // shows only while the captions are on
@@ -41,7 +51,7 @@ defineScreen('puzzle', ({ view, tl }) => {
   const ghosts = view.addChild(new Container()), built = view.addChild(new Container()), shelf = view.addChild(new Container()), ui = view.addChild(new Container());
   built.sortableChildren = true;
   homeButton(tl, ui);
-  tell('Build the dentist’s chair! Drag each part to its place.');
+  tell('Build the dentist’s chair! Drag each part to its place.'); speak('say_build');
   // the name bubble: white, with a little tail, the same as the Intro and Inventions buttons' on the movie page
   const bub = ui.addChild(new Container()), bubG = bub.addChild(new Graphics()), bubT = bub.addChild(label('', 26)); bub.visible = false; let bubId = 0;
   function showName(name, x, y) {
@@ -61,8 +71,12 @@ defineScreen('puzzle', ({ view, tl }) => {
   SHELF.forEach((row, i) => {
     const gap = (W_ - rowW[i]) / (row.length - 1); let x = X0;
     row.forEach(c => {
-      const w = colW(c); let y = y0 + rowH[i] - colH(c);          // columns stand on the row's bottom line
-      (Array.isArray(c) ? c : [c]).forEach(k => { homes[k] = { x: x + w / 2, y: y + size[k].h / 2 }; y += size[k].h + 10; });
+      const w = colW(c), list = Array.isArray(c) ? c : [c];
+      // a single piece stands on the row's bottom line (the mirror, a small one, sits at the row's middle); in a column the top piece
+      // lines up with the row's top and the bottom piece with its bottom (Noam 2026-12-08: the leg rest level with its neighbours' tops)
+      const spread = list.length > 1 ? (rowH[i] - list.reduce((a_, k) => a_ + size[k].h, 0)) / (list.length - 1) : 0;
+      let y = list.length > 1 ? y0 : c === 'mirror' ? y0 + (rowH[i] - size[c].h) / 2 : y0 + rowH[i] - size[c].h;
+      list.forEach(k => { homes[k] = { x: x + w / 2, y: y + size[k].h / 2 }; y += size[k].h + spread; });
       x += w + gap;
     });
     y0 += rowH[i] + 14;
@@ -79,7 +93,7 @@ defineScreen('puzzle', ({ view, tl }) => {
       p.on('pointerdown', e => {
         if (p.done) return;
         sfx.lift(); shelf.addChild(p);
-        showName(part.name, p.x, p.y - size[part.key].h / 2 - 6); sayName(part.key); tell(part.line);
+        showName(part.name, p.x, p.y - size[part.key].h / 2 - 6); tell(part.line); speak('name_' + part.key, 'line_' + part.key);      // its name, then what it does
         const off = { x: p.x - shelf.toLocal(e.global).x, y: p.y - shelf.toLocal(e.global).y };
         drag(e, {
           move(q) { p.position.set(q.x + off.x, q.y + off.y); bub.position.set(p.x, p.y - size[part.key].h / 2 - 6); },
@@ -102,105 +116,191 @@ defineScreen('puzzle', ({ view, tl }) => {
     await tl.wait(0.4);
     try { localStorage.setItem('dentist-puzzle-done', '1'); } catch (e) {}
     confetti(); sfx.fanfare(); ghosts.visible = false;
-    tell('You built it! The chair, its pedal, and all the tools.');
+    tell('You built it! The chair, its pedal, and all the tools.'); speak('say_built');
     endButtons(tl, ui, [['game', () => go('game', { round: 1 })], ['puzzle', () => go('puzzle')], ['movie', () => { location.href = 'movie/?play'; }]], cx + 230, 470);
   }
   return {};
 });
 
 // ---------- the game: shine Yeti's teeth ----------
-function toothShape(s) {
-  const g = new Graphics();
-  g.moveTo(-84 * s, -168 * s).bezierCurveTo(-84 * s, -212 * s, -38 * s, -214 * s, 0, -196 * s).bezierCurveTo(38 * s, -214 * s, 84 * s, -212 * s, 84 * s, -168 * s)
-    .bezierCurveTo(84 * s, -120 * s, 66 * s, -92 * s, 58 * s, -44 * s).bezierCurveTo(54 * s, -14 * s, 34 * s, -4 * s, 26 * s, -26 * s).bezierCurveTo(20 * s, -44 * s, 12 * s, -56 * s, 0, -56 * s)
-    .bezierCurveTo(-12 * s, -56 * s, -20 * s, -44 * s, -26 * s, -26 * s).bezierCurveTo(-34 * s, -4 * s, -54 * s, -14 * s, -58 * s, -44 * s).bezierCurveTo(-66 * s, -92 * s, -84 * s, -120 * s, -84 * s, -168 * s).fill(0xffffff);
-  g.circle(-17 * s, -132 * s, 7 * s).fill(0x000000).circle(17 * s, -132 * s, 7 * s).fill(0x000000);
-  g.ellipse(-34 * s, -118 * s, 11 * s, 7 * s).fill(0xf87964).ellipse(34 * s, -118 * s, 11 * s, 7 * s).fill(0xf87964);
-  g.moveTo(-9 * s, -120 * s).quadraticCurveTo(0, -108 * s, 9 * s, -120 * s).stroke({ width: 4.2 * s, color: 0x000000, cap: 'round' });
+// Levels build up (Noam 2026-12-08: "it needs to build up different levels, different difficulties, keep engaging"):
+//   1  three teeth: polish the spots, wash the bubbles, drink the water
+//   2  four teeth, and some spots are hiding: the mirror finds them first
+//   3  five teeth, and food is stuck between them: the squirter washes it out
+//   4  top and bottom teeth
+//   5  some spots are extra sticky and take twice the rubbing
+//   6+ the lot, with more of everything
+// Still no scores, timers or wrong moves. Every level earns a sticker, and the game opens on the level you had reached.
+function toothShape(s, f = 1) {                 // f = -1: a top tooth, hanging down (its face stays the right way up)
+  const g = new Graphics(), Y = v => v * s * f;
+  g.moveTo(-84 * s, Y(-168)).bezierCurveTo(-84 * s, Y(-212), -38 * s, Y(-214), 0, Y(-196)).bezierCurveTo(38 * s, Y(-214), 84 * s, Y(-212), 84 * s, Y(-168))
+    .bezierCurveTo(84 * s, Y(-120), 66 * s, Y(-92), 58 * s, Y(-44)).bezierCurveTo(54 * s, Y(-14), 34 * s, Y(-4), 26 * s, Y(-26)).bezierCurveTo(20 * s, Y(-44), 12 * s, Y(-56), 0, Y(-56))
+    .bezierCurveTo(-12 * s, Y(-56), -20 * s, Y(-44), -26 * s, Y(-26)).bezierCurveTo(-34 * s, Y(-4), -54 * s, Y(-14), -58 * s, Y(-44)).bezierCurveTo(-66 * s, Y(-92), -84 * s, Y(-120), -84 * s, Y(-168)).fill(0xffffff);
+  const ey = Y(-132);
+  g.circle(-17 * s, ey, 7 * s).fill(0x000000).circle(17 * s, ey, 7 * s).fill(0x000000);
+  g.ellipse(-34 * s, ey + 14 * s, 11 * s, 7 * s).fill(0xf87964).ellipse(34 * s, ey + 14 * s, 11 * s, 7 * s).fill(0xf87964);
+  g.moveTo(-9 * s, ey + 12 * s).quadraticCurveTo(0, ey + 24 * s, 9 * s, ey + 12 * s).stroke({ width: 4.2 * s, color: 0x000000, cap: 'round' });
   return g;
 }
-const TOOLS = [
-  { key: 'polisher', tip: [0.84, 0.06], say: 'Sticky spots on Yeti’s teeth! Drag the polisher over each spot to rub it away.' },
-  { key: 'squirter', tip: [0.8, 0.04], say: 'Bubbles! Drag the squirter over them to wash them off.' },
-  { key: 'straw', tip: [0.84, 0.04], say: 'Now drag the little straw into the water to drink it up.' },
-];
-defineScreen('game', ({ view, tl }, opts = {}) => {
-  const { cx } = stage, round = opts.round || 1;
+const TOOL = {
+  mirror: { tip: [0.1, 0.5] }, polisher: { tip: [0.84, 0.06] }, squirter: { tip: [0.8, 0.04] }, straw: { tip: [0.84, 0.04] },
+};
+const STEP = {
+  mirror: { tool: 'mirror', key: 'say_mirror', words: 'Some spots are hiding. Drag the mirror over the teeth to find them.' },
+  food: { tool: 'squirter', key: 'say_food', words: 'Food is stuck between the teeth! Drag the squirter over it to wash it out.' },
+  polish: { tool: 'polisher', key: 'say_polish', words: 'Sticky spots on Yeti’s teeth! Drag the polisher over each spot to rub it away.' },
+  wash: { tool: 'squirter', key: 'say_squirt', words: 'Bubbles! Drag the squirter over them to wash them off.' },
+  straw: { tool: 'straw', key: 'say_straw', words: 'Now drag the little straw into the water to drink it up.' },
+};
+const levelOf = n => ({ n: [3, 4, 5, 4, 5, 5][Math.min(n, 6) - 1], rows: n >= 4 ? 2 : 1, hidden: n >= 2, food: n >= 3, sticky: n >= 5, extra: n >= 6 });
+export const savedLevel = () => { try { return Math.max(1, Number(localStorage.getItem('dentist-game-level')) || 1); } catch (e) { return 1; } };
+const STICKER = [0xf2e703, 0xf186b5, 0xf7931e, 0x2fb5a3, 0x783382, 0x3f9be0];
+function starShape(r, c) {
+  const g = new Graphics(), pts = [];
+  for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * 0.5 : r; pts.push(Math.cos(a) * q, Math.sin(a) * q); }
+  g.poly(pts).fill(0xffffff).stroke({ width: r * 0.34, color: 0xffffff, join: 'round' });
+  g.poly(pts.map(v => v * 0.8)).fill(c).stroke({ width: r * 0.2, color: c, join: 'round' });
+  return g;
+}
+defineScreen('game', ({ view, tl, opts = {} }) => {
+  const { cx } = stage, round = opts.round || 1, L = levelOf(round);
   view.addChild(new Graphics().rect(-400, -400, 2400, 1700).fill(BG));
   const B = { x: cx - 270, y: 480, r: 330 };                      // the round window onto Yeti's teeth, like the movie's
   const win = view.addChild(new Container());
-  const mask = view.addChild(new Graphics().circle(B.x, B.y, B.r).fill(0xffffff)); win.mask = mask;
+  win.mask = view.addChild(new Graphics().circle(B.x, B.y, B.r).fill(0xffffff));
   win.addChild(new Graphics().circle(B.x, B.y, B.r).fill(INK));
-  const n = Math.min(5, 2 + round), s = Math.min(1.45, 600 / (n * 178));
-  const gumY = B.y + 150, teeth = [], spots = [], foam = [];
-  const teethC = win.addChild(new Container()), dirt = win.addChild(new Container());
-  for (let i = 0; i < n; i++) {
-    const tx = B.x + (i - (n - 1) / 2) * 178 * s, g = teethC.addChild(toothShape(s)); g.position.set(tx, gumY + 34 * s); teeth.push(g);
-    [[-36, -176], [40, -160], [-4, -84]].forEach(([dx, dy], k) => {
-      if (round === 1 && k === 2 && i % 2) return;
-      const q = dirt.addChild(new Graphics()); const r = (15 + ((i * 7 + k * 5) % 6)) * s;
-      q.circle(0, 0, r).fill(0xc9d94a).circle(r * 0.5, r * 0.45, r * 0.55).fill(0xc9d94a).circle(-r * 0.3, -r * 0.2, r * 0.22).fill(0xa9ba2c);
-      q.position.set(tx + dx * s, gumY + 34 * s + dy * s); spots.push({ g: q, life: 1 });
-    });
-  }
+  const s = L.rows === 2 ? Math.min(0.95, 600 / (L.n * 178)) : Math.min(1.45, 600 / (L.n * 178));
+  const gumY = L.rows === 2 ? B.y + 215 : B.y + 150, baseLo = gumY + 34 * s, baseUp = B.y - 215 - 34 * s;
+  const teeth = [], spots = [], foam = [], bits = [];
+  const teethC = win.addChild(new Container()), bitsC = win.addChild(new Container()), dirt = win.addChild(new Container());
+  const rows = L.rows === 2 ? [[baseLo, 1], [baseUp, -1]] : [[baseLo, 1]];
+  rows.forEach(([base, f], r) => {
+    for (let i = 0; i < L.n; i++) {
+      const tx = B.x + (i - (L.n - 1) / 2) * 178 * s, g = teethC.addChild(toothShape(s, f)); g.position.set(tx, base); teeth.push(g);
+      [[-36, -176], [40, -160], [-4, -84], [30, -92]].forEach(([dx, dy], k) => {
+        if (k === 3 && !L.extra) return;
+        if (k === 2 && !L.extra && (i + r) % 2) return;
+        if (round === 1 && k === 1 && i === 1) return;
+        const hidden = L.hidden && k === 0 && (i + r) % 2 === 0, sticky = L.sticky && k === 1 && (i + r) % 2 === 1;
+        const q = dirt.addChild(new Graphics()), rad = (15 + ((i * 7 + k * 5) % 6)) * s * (sticky ? 1.25 : 1), col = sticky ? 0x9fb02a : 0xc9d94a;
+        q.circle(0, 0, rad).fill(col).circle(rad * 0.5, rad * 0.45, rad * 0.55).fill(col).circle(-rad * 0.3, -rad * 0.2, rad * 0.22).fill(sticky ? 0x7d8c1c : 0xa9ba2c);
+        q.position.set(tx + dx * s, base + dy * s * f);
+        const sp = { g: q, life: sticky ? 2 : 1, max: sticky ? 2 : 1, hidden };
+        if (hidden) {                                // it cannot be seen yet: only a little twinkle gives it away
+          q.visible = false;
+          sp.tw = dirt.addChild(new Graphics()); star4(sp.tw, 9 * s); sp.tw.position.copyFrom(q.position);
+        }
+        spots.push(sp);
+      });
+      if (L.food && i < L.n - 1) {                   // a bit of food wedged between two teeth, by the gum
+        const b = bitsC.addChild(new Graphics()), c = [0xf7931e, 0x63bd7d, 0xec7059][(i + r) % 3];
+        b.roundRect(-13 * s, -20 * s, 26 * s, 40 * s, 9 * s).fill(c); b.rotation = ((i % 2) - 0.5) * 0.5;
+        b.position.set(tx + 89 * s, base - 78 * s * f); bits.push({ g: b, life: 1, f });
+      }
+    }
+  });
+  function star4(g, r) { g.moveTo(0, -r).quadraticCurveTo(r * 0.15, -r * 0.15, r, 0).quadraticCurveTo(r * 0.15, r * 0.15, 0, r).quadraticCurveTo(-r * 0.15, r * 0.15, -r, 0).quadraticCurveTo(-r * 0.15, -r * 0.15, 0, -r).fill(0xffffff); }
   win.addChild(new Graphics().rect(B.x - B.r, gumY, B.r * 2, B.r).fill(PINK));
+  if (L.rows === 2) win.addChild(new Graphics().rect(B.x - B.r, B.y - B.r, B.r * 2, B.r - 215).fill(PINK));
   const puddle = win.addChild(new Graphics()); let level = 0;
   const drawPuddle = () => { puddle.clear(); if (level > 0.01) puddle.ellipse(B.x, gumY + 16, 250 * level, 30 * Math.min(1, level * 1.6)).fill(WATER); };
   const foamC = win.addChild(new Container());
   view.addChild(new Graphics().circle(B.x, B.y, B.r).stroke({ width: 18, color: 0xffffff }));
   const ui = view.addChild(new Container()), toolsC = view.addChild(new Container());
   homeButton(tl, ui);
-  let step = -1, ring = null, held = null;
-  const tools = [];
-  Promise.all(TOOLS.map(o => Assets.load(`art/puzzle/${o.key}.png`))).then(tex => {
+  // the stickers earned so far, along the bottom right
+  let earned = 0; try { earned = Number(localStorage.getItem('dentist-stickers')) || 0; } catch (e) {}
+  const strip = ui.addChild(new Container());
+  const stripAt = k => ({ x: cx + 330 + (k % 8) * 56, y: 838 });
+  for (let k = Math.max(0, earned - 8); k < earned; k++) { const st = strip.addChild(starShape(20, STICKER[k % STICKER.length])); const q = stripAt(k - Math.max(0, earned - 8)); st.position.set(q.x, q.y); }
+  // this level's steps, and the tools it needs
+  const steps = [...(spots.some(q => q.hidden) ? ['mirror'] : []), ...(bits.length ? ['food'] : []), 'polish', 'wash', 'straw'].map(k => ({ k, ...STEP[k] }));
+  const names = ['mirror', 'polisher', 'squirter', 'straw'].filter(k => steps.some(q => q.tool === k));
+  let step = -1, ring = null, held = null; const tools = {};
+  Promise.all(names.map(k => Assets.load(`art/puzzle/${k}.png`))).then(tex => {
     if (tl.dead) return;
-    TOOLS.forEach((o, i) => {
-      const sp = toolsC.addChild(new Sprite(tex[i])); sp.anchor.set(o.tip[0], o.tip[1]); sp.scale.set(0.62);
-      const home = { x: cx + 330 + i * 170, y: 330 }; sp.position.set(home.x, home.y);
+    let col = 0;
+    names.forEach((k, i) => {
+      const sp = toolsC.addChild(new Sprite(tex[i])); sp.anchor.set(...TOOL[k].tip); sp.scale.set(0.62);
+      const home = k === 'mirror' ? { x: cx + 330, y: 690 } : { x: cx + 350 + (col++) * 160, y: 300 }; sp.position.set(home.x, home.y);
       sp.eventMode = 'static'; sp.cursor = 'pointer';
-      const tool = { o, sp, home, i }; tools.push(tool);
+      const tool = { k, sp, home }; tools[k] = tool;
       sp.on('pointerdown', e => {
-        if (step > 2) return;
-        if (i !== step) { sfx.boing(); punch(tl, sp, 0.1, 0.35); say(TOOLS[step].say); return; }      // not its turn yet: a wobble, and the words again
+        if (step >= steps.length) return;
+        if (k !== steps[step].tool) { sfx.boing(); punch(tl, sp, 0.1, 0.35); tell(steps[step].words); speak(steps[step].key); return; }      // not its turn: a wobble, and the words again
         sfx.lift(); held = tool; if (ring) { ring.stop(); ring = null; }
         const off = { x: sp.x - toolsC.toLocal(e.global).x, y: sp.y - toolsC.toLocal(e.global).y };
         drag(e, {
           move(q) { sp.position.set(q.x + off.x, q.y + off.y); },
-          end() { held = null; tl.tween(sp, { x: home.x, y: home.y }, 0.3, E.outBack); if (step <= 2) ringOn(); },
+          end() { held = null; tl.tween(sp, { x: home.x, y: home.y }, 0.3, E.outBack); if (step < steps.length) ringOn(); },
         });
       });
     });
-    next();
+    next(true);
   }).catch(() => {});
-  function ringOn() { if (ring) ring.stop(); if (step <= 2 && tools[step]) { const h = tools[step].home; ring = invite(tl, ui, h.x - 20, h.y + 150, 90); } }
-  function next() {
-    step++;
-    tools.forEach(q => { q.sp.alpha = q.i === step ? 1 : 0.4; if (q.i !== step && q !== held) tl.tween(q.sp, { x: q.home.x, y: q.home.y }, 0.3, E.outBack); });
-    if (step <= 2) { say(TOOLS[step].say); ringOn(); } else finish();
+  function ringOn() {
+    if (ring) ring.stop(); ring = null;
+    const tool = steps[step] && tools[steps[step].tool]; if (!tool || held === tool) return;
+    ring = tool.k === 'mirror' ? invite(tl, ui, tool.home.x + 100, tool.home.y, 80) : invite(tl, ui, tool.home.x - 20, tool.home.y + 150, 90);
   }
-  let tick = 0;
+  function next(first) {
+    step++;
+    if (step >= steps.length) return finish();
+    const st = steps[step];
+    Object.values(tools).forEach(q => { q.sp.alpha = q.k === st.tool ? 1 : 0.4; });
+    tell(st.words);
+    const keys = [st.key];
+    if (first && round === 4) keys.unshift('say_top');                    // the first time both rows show
+    if (st.k === 'polish' && L.sticky) keys.push('say_sticky');
+    speak(...keys);
+    ringOn();
+  }
+  let tick = 0, tw = 0;
   tl.every(dt => {
-    tick += dt;
-    if (!held || held.i !== step) return;            // only the tool whose turn it is does anything
-    const p = held.sp.position;
-    if (step === 0) {
+    tick += dt; tw += dt;
+    for (const q of spots) if (q.tw) { q.tw.alpha = 0.35 + 0.65 * Math.abs(Math.sin(tw * 2.2 + q.g.x * 0.03)); q.tw.rotation = tw * 0.8; }
+    if (!held || step >= steps.length || held.k !== steps[step].tool) return;            // only the tool whose turn it is does anything
+    const p = held.sp.position, mode = steps[step].k;
+    if (mode === 'mirror') {
+      let left = 0;
+      for (const q of spots) {
+        if (!q.hidden) continue;
+        if (Math.hypot(p.x - q.g.x, p.y - q.g.y) < 60 * s + 30) {
+          q.hidden = false; q.tw.destroy(); q.tw = null; q.g.visible = true; q.g.scale.set(0); tl.tween(q.g, { s: 1 }, 0.3, E.outBack);
+          sparkle({ x: q.g.x, y: q.g.y }, [0xffffff], 5, 50); sfx.plink(4);
+        } else left++;
+      }
+      if (!left) next();
+    } else if (mode === 'food') {
+      let left = 0;
+      for (const q of bits) {
+        if (q.life <= 0) continue;
+        if (Math.hypot(p.x - q.g.x, p.y - q.g.y) < 50 * s + 30) {
+          q.life -= dt * 1.7; q.g.x += Math.sin(tick * 90) * 1.5;
+          if (tick > 0.08) { tick = 0; sfx.drip(); const d = win.addChild(new Graphics().ellipse(0, 0, 7, 11).fill(WATER)); d.position.set(q.g.x + (Math.random() - 0.5) * 30, q.g.y); tl.tween(d, { y: d.y + 90 * q.f, alpha: 0 }, 0.3, E.in).then(() => d.destroy()); }
+          if (q.life <= 0) { sfx.pop(0.9); tl.tween(q.g, { y: q.g.y + 260 * q.f, rotation: q.g.rotation + 3, alpha: 0 }, 0.5, E.in).then(() => { q.g.visible = false; }); }
+        }
+        if (q.life > 0) left++;
+      }
+      if (!left) next();
+    } else if (mode === 'polish') {
       let left = 0;
       for (const q of spots) {
         if (q.life <= 0) continue;
         if (Math.hypot(p.x - q.g.x, p.y - q.g.y) < 46 * s + 20) {
-          q.life -= dt * 2.4; q.g.scale.set(Math.max(0, q.life)); q.g.rotation += dt * 9;
+          q.life -= dt * 2.4; q.g.scale.set(Math.max(0, q.life / q.max)); q.g.rotation += dt * 9;
           if (tick > 0.09) { tick = 0; sfx.plink(Math.floor(Math.random() * 5)); }
           if (q.life <= 0) {
             q.g.visible = false; sparkle({ x: q.g.x, y: q.g.y }, [0xffffff, 0xf2e703], 5, 60); sfx.pop(1.3);
-            const f = foamC.addChild(new Graphics());
-            for (let k = 0; k < 5; k++) f.circle((k - 2) * 11 * s, ((k * 7) % 5 - 2) * 6 * s, (9 + (k * 3) % 5) * s).fill({ color: 0xffffff, alpha: 0.92 }).stroke({ width: 2, color: 0xdfe3e8 });
-            f.position.set(q.g.x, q.g.y); f.scale.set(0); tl.tween(f, { s: 1 }, 0.25, E.outBack); foam.push({ g: f, life: 1 });
+            const fm = foamC.addChild(new Graphics());
+            for (let k = 0; k < 5; k++) fm.circle((k - 2) * 11 * s, ((k * 7) % 5 - 2) * 6 * s, (9 + (k * 3) % 5) * s).fill({ color: 0xffffff, alpha: 0.92 }).stroke({ width: 2, color: 0xdfe3e8 });
+            fm.position.set(q.g.x, q.g.y); fm.scale.set(0); tl.tween(fm, { s: 1 }, 0.25, E.outBack); foam.push({ g: fm, life: 1 });
           }
         }
         if (q.life > 0) left++;
       }
       if (!left) next();
-    } else if (step === 1) {
+    } else if (mode === 'wash') {
       let left = 0;
       for (const q of foam) {
         if (q.life <= 0) continue;
@@ -216,8 +316,8 @@ defineScreen('game', ({ view, tl }, opts = {}) => {
         if (q.life > 0) left++;
       }
       if (!left) { level = 1; drawPuddle(); next(); }
-    } else if (step === 2) {
-      if (Math.abs(p.x - B.x) < 250 * level + 50 && Math.abs(p.y - (gumY + 16)) < 70) {
+    } else if (mode === 'straw') {
+      if (Math.abs(p.x - B.x) < 250 * level + 50 && Math.abs(p.y - (gumY + 16)) < 120) {      // generous: the finger must not have to go right down to the screen's bottom edge
         level -= dt * 0.55; drawPuddle();
         if (tick > 0.11) { tick = 0; sfx.slurp(level); }
         if (level <= 0.02) { level = 0; drawPuddle(); next(); }
@@ -226,12 +326,17 @@ defineScreen('game', ({ view, tl }, opts = {}) => {
   });
   async function finish() {
     if (ring) ring.stop();
-    tools.forEach(q => { q.sp.eventMode = 'none'; tl.tween(q.sp, { x: q.home.x, y: q.home.y, alpha: 1 }, 0.3, E.outBack); });
-    teeth.forEach((g, i) => tl.wait(i * 0.09).then(() => { punch(tl, g, 0.1, 0.4); sparkle({ x: g.x, y: g.y - 150 * s }, [0xffffff, 0xf2e703], 6, 90); sfx.plink(i + 2); }));
-    await tl.wait(0.7);
-    try { localStorage.setItem('dentist-game-done', '1'); } catch (e) {}
-    confetti(); sfx.fanfare(); say('Shiny teeth, Yeti!');
-    endButtons(tl, ui, [['game', () => go('game', { round: round + 1 })], ['puzzle', () => go('puzzle')], ['movie', () => { location.href = 'movie/?play'; }]], cx + 300, 720);
+    Object.values(tools).forEach(q => { q.sp.eventMode = 'none'; tl.tween(q.sp, { x: q.home.x, y: q.home.y, alpha: 0 }, 0.4, E.out); });
+    teeth.forEach((g, i) => tl.wait(i * 0.07).then(() => { punch(tl, g, 0.1, 0.4); sparkle({ x: g.x, y: g.y }, [0xffffff, 0xf2e703], 4, 70); sfx.plink(i % 6 + 2); }));
+    await tl.wait(0.8);
+    try { localStorage.setItem('dentist-game-done', '1'); localStorage.setItem('dentist-game-level', String(round + 1)); localStorage.setItem('dentist-stickers', String(earned + 1)); } catch (e) {}
+    confetti(); sfx.fanfare(); tell('Shiny teeth, Yeti! You earned a sticker!'); speak('say_shiny', 'say_sticker');
+    // the sticker: it pops up big, then flies to its place in the row
+    const st = ui.addChild(starShape(70, STICKER[earned % STICKER.length])); st.position.set(cx + 470, 300); st.scale.set(0);
+    await tl.tween(st, { s: 1 }, 0.45, E.outBack); await tl.wait(0.7);
+    const q = stripAt(Math.min(earned, 7)); if (earned >= 8) strip.children.forEach(c => tl.tween(c, { x: c.x - 56 }, 0.3));
+    tl.tween(st, { x: q.x, y: q.y, s: 20 / 70 }, 0.5, E.out); sfx.chime();
+    endButtons(tl, ui, [['game', () => go('game', { round: round + 1 })], ['puzzle', () => go('puzzle')], ['movie', () => { location.href = 'movie/?play'; }]], cx + 300, 520);
   }
   return {};
 });
