@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js';
-import { makeButton } from './art.js';
-import { BTN, homeButton } from './braces_ui.js';
-import { t } from './lang.js';
-import { PIECES } from './puzzle_pieces.js';
+import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=4';
+import { makeButton } from './art.js?v=4';
+import { BTN, homeButton } from './braces_ui.js?v=4';
+import { t } from './lang.js?v=4';
+import { PIECES } from './puzzle_pieces.js?v=4';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
