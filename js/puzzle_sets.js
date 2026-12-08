@@ -155,6 +155,28 @@ export const SETS = {
     ]
    },
    {
+    "key": "pipe",
+    "v": "pipe",
+    "name": "Pipe",
+    "line": "The pipe carries the oil from the tank to the piston.",
+    "X": -607.0,
+    "Y": -84.8,
+    "w": 274,
+    "h": 34,
+    "z": 8.2
+   },
+   {
+    "key": "wires",
+    "v": "wires",
+    "name": "Wires",
+    "line": "The wires carry the computer’s messages to the motor and the valve.",
+    "X": -431.0,
+    "Y": -151.8,
+    "w": 398,
+    "h": 78,
+    "z": 8.3
+   },
+   {
     "key": "oil-tank",
     "v": "oil-tank",
     "name": "Oil tank",
@@ -224,7 +246,9 @@ export const SETS = {
      "motor",
      "pump",
      "valve",
-     "computer"
+     "computer",
+     "pipe",
+     "wires"
     ]
    },
    {

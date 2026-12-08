@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=39';
-import { makeButton } from './art.js?v=39';
-import { BTN, homeButton } from './braces_ui.js?v=39';
-import { t } from './lang.js?v=39';
-import { SETS } from './puzzle_sets.js?v=39';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=43';
+import { makeButton } from './art.js?v=43';
+import { BTN, homeButton } from './braces_ui.js?v=43';
+import { t } from './lang.js?v=43';
+import { SETS } from './puzzle_sets.js?v=43';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -19,7 +19,7 @@ const endButtons = (tl, ui, items, x, y) => items.forEach(([k, onTap], n) => {
 });
 
 // ---------- the voice: whatever the words at the top say is also said aloud (Noam 2026-12-08: "we always need audio") ----------
-const SAY = ['polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', 'choose', ...Object.keys(SETS).flatMap(k => ['start_' + k, 'done_' + k])];
+const SAY = ['polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', ...Object.keys(SETS).flatMap(k => ['pick_' + k, 'done_' + k])];
 loadClips(Object.fromEntries(SAY.map(k => ['say_' + k, `voice/say_${k}.mp3`])));
 let voiceH = null, voiceId = 0;
 async function speak(...keys) {                  // one line after another; a new call cuts the old one off
@@ -35,7 +35,7 @@ async function speak(...keys) {                  // one line after another; a ne
 }
 
 // ---------- the puzzle ----------
-loadClips(Object.fromEntries(Object.values(SETS).flatMap(s_ => s_.pieces).flatMap(p => [['name_' + p.v, `voice/${p.v}.mp3`], ['line_' + p.v, `voice/line_${p.v}.mp3`]])));
+loadClips(Object.fromEntries(Object.values(SETS).flatMap(s_ => s_.pieces).map(p => ['name_' + p.v, `voice/${p.v}.mp3`])));
 // Noam 2026-12-08: empty places are solid (the darker teal), like the app's; the loose pieces pack into one tight rectangle; a piece's name
 // pops up in a little bubble when it is touched (no big title); with the captions on, a line says what the piece does.
 const tell = words => { cap().textContent = t(words); cap().classList.add('on'); };       // shows only while the captions are on
@@ -46,7 +46,7 @@ const ORDER = ['chair', 'light', 'tools', 'xray'];
 // pieces left to right. Columns share one height and rows share their column's width, so every edge is flush.
 const SHELVES = {
   light: [[['light-arm']], [['light-shade'], ['light-rim'], ['light-lens1', 'light-lens2', 'light-lens3'], ['light-hub', 'light-chip1', 'light-chip2', 'light-chip3']]],
-  chair: [[['backrest']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest']], [['leg-rest'], ['oil-tank', 'motor', 'pump', 'valve', 'computer'], ['foot-pedal']]],
+  chair: [[['backrest'], ['pipe']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest'], ['wires']], [['leg-rest'], ['oil-tank', 'motor', 'pump', 'valve', 'computer'], ['foot-pedal']]],
   tools: [[['tool-stand']], [['tool-tray'], ['squirter', 'straw', 'polisher', 'mirror']]],
   xray: [[['xray-column']], [['xray-screen']], [['xray-arm'], ['xray-base', 'xray-wheel1', 'xray-wheel2'], ['xray-head', 'xray-tube']], [['xray-beam']]],
 };
@@ -54,15 +54,23 @@ defineScreen('puzzle', ({ view, tl }) => {
   const { cx } = stage;
   view.addChild(new Graphics().rect(-400, -400, 2400, 1700).fill(BG));
   const ui = view.addChild(new Container()); homeButton(tl, ui);
-  tell('Which one do you want to build? The chair, the light, the tools, or the X-ray machine?'); speak('say_choose');
+  // Noam 2026-12-08: "There's too much voiceover ... just show the 4, make them much bigger ... not being in a circle. And as soon as you
+  // click on them, have it say the name of the invention." No title, no question: four big pictures, each on a soft patch of floor.
+  cap().classList.remove('on');
+  let picked = false;
   ORDER.forEach((k, n) => {
-    const c = view.addChild(new Container()), x = cx + (n - 1.5) * 330, y = 500, r = 140;
+    const c = view.addChild(new Container()), x = cx + (n % 2 ? 1 : -1) * 330, y = n < 2 ? 328 : 692, BW = 600, BH = 344;      // two rows of two: that is as big as four pictures can be (cut tight, each fills its place)
     c.position.set(x, y);
-    c.addChild(new Graphics().circle(0, r * 0.09, r).fill(0x6fbaba)), c.addChild(new Graphics().circle(0, 0, r).fill(BG).stroke({ width: 8, color: 0xffffff }));      // on the page's own teal (Noam 2026-12-08: on white they did not show)
-    Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5); sp.scale.set(Math.min(180 / tex.width, 180 / tex.height)); }).catch(() => {});
-    c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = new Circle(0, 0, r * 1.1);
-    c.on('pointerdown', () => { sfx.tap(); tl.tween(c, { s: 0.94 }, 0.08); });
-    c.on('pointertap', () => { sfx.pop(1.1); go('build', { set: k }); });
+    c.addChild(new Graphics().ellipse(0, BH / 2 - 6, BW * 0.42, 20).fill(0x6fbaba));
+    Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5, 1); sp.position.set(0, BH / 2); sp.scale.set(Math.min(BW / tex.width, BH / tex.height)); }).catch(() => {});
+    c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = new Rectangle(-BW / 2 - 14, -BH / 2 - 10, BW + 28, BH + 40);
+    c.on('pointerdown', () => { if (!picked) { sfx.tap(); tl.tween(c, { s: 0.95 }, 0.08); } });
+    c.on('pointertap', async () => {
+      if (picked) return; picked = true;
+      sfx.pop(1.1); speak('say_pick_' + k); tl.tween(c, { s: 1.08 }, 0.25, E.outBack);      // its name, as it is pressed
+      await tl.wait(0.95);
+      if (!tl.dead) go('build', { set: k });
+    });
     c.scale.set(0); tl.wait(0.15 + n * 0.1).then(() => tl.tween(c, { s: 1 }, 0.4, E.outBack));
   });
   return {};
@@ -125,7 +133,7 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
       p.on('pointerdown', e => {
         if (p.done || !live) return;
         sfx.lift(); shelf.addChild(p);
-        showName(part.name, p.x, p.y - part.h * K / 2 - 6); tell(part.line); speak('name_' + part.v, 'line_' + part.v);      // its name, then what it does
+        showName(part.name, p.x, p.y - part.h * K / 2 - 6); speak('name_' + part.v);      // its name, and nothing more (Noam 2026-12-08: "Just call the part name")
         const off = { x: p.x - shelf.toLocal(e.global).x, y: p.y - shelf.toLocal(e.global).y };
         drag(e, {
           move(q) { p.position.set(q.x + off.x, q.y + off.y); bub.position.set(p.x, Math.max(80, p.y - part.h * K / 2 - 6)); },

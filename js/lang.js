@@ -12,6 +12,8 @@ const FR = {
  "Shiny teeth, Yeti!": "Quelles dents brillantes, Yeti!",
  "Lift piston": "Piston",
  "Oil tank": "Réservoir d'huile",
+ "Pipe": "Tuyau",
+ "Wires": "Fils",
  "Motor": "Moteur",
  "Pump": "Pompe",
  "Valve": "Valve",
