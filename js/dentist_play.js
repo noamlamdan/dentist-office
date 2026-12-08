@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=4';
-import { makeButton } from './art.js?v=4';
-import { BTN, homeButton } from './braces_ui.js?v=4';
-import { t } from './lang.js?v=4';
-import { PIECES } from './puzzle_pieces.js?v=4';
+import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=8';
+import { makeButton } from './art.js?v=8';
+import { BTN, homeButton } from './braces_ui.js?v=8';
+import { t } from './lang.js?v=8';
+import { PIECES } from './puzzle_pieces.js?v=8';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -26,45 +26,73 @@ function sayName(key) {
   if (naming) naming.stop(); naming = null;
   playClip('name_' + key).then(h => { if (id === nameId) naming = h; else h && h.stop(); }).catch(() => {});
 }
+// Noam 2026-12-08: empty places are solid (the darker teal), like the app's; the loose pieces pack into one tight rectangle; a piece's name
+// pops up in a little bubble when it is touched (no big title); with the captions on, a line says what the piece does.
+const tell = words => { cap().textContent = t(words); cap().classList.add('on'); };       // shows only while the captions are on
+const SHELF = [        // rows of the rectangle, left to right; a list inside a row is a column, top to bottom
+  ['backrest', 'tool-stand', ['leg-rest', 'foot-pedal'], ['headrest', 'lift-piston']],
+  ['polisher', 'squirter', 'straw', 'tool-tray', 'mirror'],
+  ['seat', 'foot-plate', 'chair-base'],
+];
 defineScreen('puzzle', ({ view, tl }) => {
-  const { cx } = stage, U = 64, K = U / 200;                      // the finished chair: 64 stage units to one app unit (the art is 200 px to the unit)
+  const { cx } = stage, U = 52, K = U / 151.125;                  // 52 stage units to one app unit
   view.addChild(new Graphics().rect(-400, -400, 2400, 1700).fill(BG));
-  const at = p => ({ x: cx - 370 + (p.x + 0.4) * U, y: 812 - p.y * U });
+  const at = p => ({ x: cx - 361 + (p.x + 0.4) * U, y: 770 - p.y * U });
   const ghosts = view.addChild(new Container()), built = view.addChild(new Container()), shelf = view.addChild(new Container()), ui = view.addChild(new Container());
   built.sortableChildren = true;
   homeButton(tl, ui);
-  const nameT = ui.addChild(label('', 50)); nameT.position.set(cx + 330, 178);      // under the words at the top
-  say('Build the dentist’s chair! Drag each part to its place.');
+  tell('Build the dentist’s chair! Drag each part to its place.');
+  // the name bubble: white, with a little tail, the same as the Intro and Inventions buttons' on the movie page
+  const bub = ui.addChild(new Container()), bubG = bub.addChild(new Graphics()), bubT = bub.addChild(label('', 26)); bub.visible = false; let bubId = 0;
+  function showName(name, x, y) {
+    bubT.text = t(name); const w = bubT.width + 34, h = 46;
+    bubG.clear().roundRect(-w / 2, -h - 12, w, h, 16).fill(0xffffff).moveTo(-9, -13).lineTo(0, 0).lineTo(9, -13).fill(0xffffff);
+    bubT.position.set(0, -h / 2 - 12); bub.position.set(x, y); bub.visible = true; bub.alpha = 1; bub.scale.set(0.3); tl.stop(bub); tl.tween(bub, { s: 1 }, 0.22, E.outBack);
+    const id = ++bubId; tl.wait(1.7).then(() => { if (id === bubId) tl.tween(bub, { alpha: 0 }, 0.25).then(() => { if (id === bubId) bub.visible = false; }); });
+  }
+  // where each loose piece waits: one tight rectangle, every row flush at both ends
+  const size = Object.fromEntries(PIECES.map(p => [p.key, { w: p.w * K, h: p.h * K }]));
+  const colW = c => Array.isArray(c) ? Math.max(...c.map(k => size[k].w)) : size[c].w;
+  const colH = c => Array.isArray(c) ? c.reduce((a, k) => a + size[k].h, 0) + 10 * (c.length - 1) : size[c].h;
+  const rowW = SHELF.map(r => r.reduce((a, c) => a + colW(c), 0)), W_ = Math.max(...rowW.map((w, i) => w + 10 * (SHELF[i].length - 1)));
+  const rowH = SHELF.map(r => Math.max(...r.map(colH)));
+  const X0 = stage.W - 50 - W_, total = rowH.reduce((a, b) => a + b, 0) + 14 * (SHELF.length - 1);
+  const homes = {}; let y0 = 485 - total / 2 + 20;
+  SHELF.forEach((row, i) => {
+    const gap = (W_ - rowW[i]) / (row.length - 1); let x = X0;
+    row.forEach(c => {
+      const w = colW(c); let y = y0 + rowH[i] - colH(c);          // columns stand on the row's bottom line
+      (Array.isArray(c) ? c : [c]).forEach(k => { homes[k] = { x: x + w / 2, y: y + size[k].h / 2 }; y += size[k].h + 10; });
+      x += w + gap;
+    });
+    y0 += rowH[i] + 14;
+  });
+  window.__puzzle = { homes, goals: Object.fromEntries(PIECES.map(p => [p.key, at(p)])) };      // for the test script
   let placed = 0; const done = {};
-  // the shelf: three rows of five, mixed up
-  const order = [9, 2, 12, 5, 0, 7, 13, 3, 10, 1, 6, 11, 4, 8];
-  Promise.all(PIECES.map(p => Assets.load(`art/puzzle/${p.key}.png`))).then(tex => {
+  Promise.all(PIECES.flatMap(p => [Assets.load(`art/puzzle/${p.key}.png`), Assets.load(`art/puzzle/${p.key}-s.png`)])).then(tex => {
     if (tl.dead) return;
     PIECES.forEach((part, n) => {
-      const goal = at(part);
-      const g = ghosts.addChild(new Sprite(tex[n])); g.anchor.set(0.5); g.scale.set(K); g.position.set(goal.x, goal.y); g.tint = 0x000000; g.alpha = 0.1;
-      const slot = order.indexOf(n), home = { x: cx + 40 + (slot % 5) * 150, y: 290 + Math.floor(slot / 5) * 210 };
-      const small = Math.min(128 / part.w, 168 / part.h, K * 0.9);
-      const p = shelf.addChild(new Sprite(tex[n])); p.anchor.set(0.5); p.position.set(home.x, home.y); p.scale.set(small);
-      p.eventMode = 'static'; p.cursor = 'pointer'; p.hitArea = new Circle(0, 0, Math.max(part.w, part.h, 150 / small) / 2);
+      const goal = at(part), home = homes[part.key];
+      const g = ghosts.addChild(new Sprite(tex[n * 2 + 1])); g.anchor.set(0.5); g.scale.set(K); g.position.set(goal.x, goal.y);
+      const p = shelf.addChild(new Sprite(tex[n * 2])); p.anchor.set(0.5); p.position.set(home.x, home.y); p.scale.set(K);
+      p.eventMode = 'static'; p.cursor = 'pointer';
       p.on('pointerdown', e => {
         if (p.done) return;
         sfx.lift(); shelf.addChild(p);
-        nameT.text = t(part.name); sayName(part.key);
-        tl.tween(p, { s: K }, 0.15);
+        showName(part.name, p.x, p.y - size[part.key].h / 2 - 6); sayName(part.key); tell(part.line);
         const off = { x: p.x - shelf.toLocal(e.global).x, y: p.y - shelf.toLocal(e.global).y };
         drag(e, {
-          move(q) { p.position.set(q.x + off.x * 0.3, q.y + off.y * 0.3); },
+          move(q) { p.position.set(q.x + off.x, q.y + off.y); bub.position.set(p.x, p.y - size[part.key].h / 2 - 6); },
           end() {
-            if (Math.hypot(p.x - goal.x, p.y - goal.y) < 130) {
+            if (Math.hypot(p.x - goal.x, p.y - goal.y) < 120) {
               p.done = true; p.eventMode = 'none'; placed++; done[part.key] = p;
-              built.addChild(p); p.zIndex = part.z; g.visible = false;
+              built.addChild(p); p.zIndex = part.z;
               tl.tween(p, { x: goal.x, y: goal.y }, 0.18, E.outBack); sfx.clunk(); punch(tl, built, 0.02);
               sparkle(goal, [0xffffff, PINK], 6, 80);
               // the chair base hides the lift piston: it stays see-through until the piston is in
               if (done['chair-base']) done['chair-base'].alpha = done['lift-piston'] ? 1 : 0.55;
               if (placed === PIECES.length) finish();
-            } else { sfx.boing(); tl.tween(p, { x: home.x, y: home.y, s: small }, 0.3, E.outBack); }
+            } else { sfx.boing(); tl.tween(p, { x: home.x, y: home.y }, 0.3, E.outBack); }
           },
         });
       });
@@ -73,9 +101,9 @@ defineScreen('puzzle', ({ view, tl }) => {
   async function finish() {
     await tl.wait(0.4);
     try { localStorage.setItem('dentist-puzzle-done', '1'); } catch (e) {}
-    confetti(); sfx.fanfare(); nameT.text = t('The dentist’s chair!');
-    say('You built it! The chair, its pedal, and all the tools.');
-    endButtons(tl, ui, [['game', () => go('game', { round: 1 })], ['puzzle', () => go('puzzle')], ['movie', () => { location.href = 'movie/?play'; }]], cx + 130, 520);
+    confetti(); sfx.fanfare(); ghosts.visible = false;
+    tell('You built it! The chair, its pedal, and all the tools.');
+    endButtons(tl, ui, [['game', () => go('game', { round: 1 })], ['puzzle', () => go('puzzle')], ['movie', () => { location.href = 'movie/?play'; }]], cx + 230, 470);
   }
   return {};
 });
