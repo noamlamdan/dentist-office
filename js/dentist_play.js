@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=43';
-import { makeButton } from './art.js?v=43';
-import { BTN, homeButton } from './braces_ui.js?v=43';
-import { t } from './lang.js?v=43';
-import { SETS } from './puzzle_sets.js?v=43';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=46';
+import { makeButton } from './art.js?v=46';
+import { BTN, homeButton } from './braces_ui.js?v=46';
+import { t } from './lang.js?v=46';
+import { SETS } from './puzzle_sets.js?v=46';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -200,15 +200,18 @@ function toothShape(s, f = 1) {                 // f = -1: a top tooth, hanging 
   g.moveTo(-9 * s, ey + 12 * s).quadraticCurveTo(0, ey + 24 * s, 9 * s, ey + 12 * s).stroke({ width: 4.2 * s, color: 0x000000, cap: 'round' });
   return g;
 }
-const FACE_AT = {"polisher": {"x": 52.5, "y": 362.5, "w": 81, "h": 37, "col": "f9b9d2", "W": 197, "H": 495}, "squirter": {"x": 72.5, "y": 338.5, "w": 81, "h": 37, "col": "5ea5c9", "W": 139, "H": 471}, "straw": {"x": 52.5, "y": 349.5, "w": 81, "h": 37, "col": "f7931e", "W": 138, "H": 482}, "mirror": {"x": 275.0, "y": 82.0, "w": 68, "h": 32, "col": "c9ced6", "W": 390, "H": 156}};
+const FACE_AT = {"polisher": {"x": 144.5, "y": 362.5, "w": 81, "h": 37, "col": "f9b9d2", "W": 197, "H": 495}, "squirter": {"x": 66.5, "y": 338.5, "w": 81, "h": 37, "col": "5ea5c9", "W": 139, "H": 471}, "straw": {"x": 85.5, "y": 349.5, "w": 81, "h": 37, "col": "f7931e", "W": 138, "H": 482}, "mirror": {"x": 275.0, "y": 82.0, "w": 68, "h": 32, "col": "c9ced6", "W": 390, "H": 156}};
 const TOOL = {
   // tip: where the working end is in the art. lean: how far a held tool leans, so its handle goes off to the right, to a right hand.
   // On the TOP teeth the tip points up; on the BOTTOM teeth the tool is mirrored top to bottom, so the tip points down
   // (Noam 2026-12-08: "the tools can clean things properly facing up, or you flip them ... they need to be mirrored as well").
   // face: where the art's own little face is (px in the picture); the game covers it and draws one that always stays upright.
   // (Noam 2026-12-08: for the top teeth the tools do not flip, "they can just turn 45 degrees and clean from the bottom up")
-  mirror: { tip: [0.1, 0.5], lean: 0.785, face: FACE_AT.mirror }, polisher: { tip: [0.84, 0.06], lean: -0.785, face: FACE_AT.polisher },
-  squirter: { tip: [0.8, 0.04], lean: -0.785, face: FACE_AT.squirter }, straw: { tip: [0.84, 0.04], lean: -0.785, face: FACE_AT.straw },
+  mirror: { tip: [0.1, 0.5], lean: 0.785, face: FACE_AT.mirror }, polisher: { tip: [0.16, 0.06], lean: 0, face: FACE_AT.polisher },
+  squirter: { tip: [0.2, 0.04], lean: 0, face: FACE_AT.squirter }, straw: { tip: [0.16, 0.04], lean: 0, face: FACE_AT.straw },
+  // Noam 2026-12-08: "Everywhere change the position of the tools to face left ... Then they're in a perfect position to be cleaning top
+  // teeth": the three powered tools now bend to the LEFT (as they stand in the tray), so on the top teeth they work just as they are, with
+  // no turn at all; on the bottom teeth they are mirrored top to bottom, as before.
 };
 TOOL.floss = { lean: -0.785, draw() {              // a floss pick: a little fork with the floss across it; the floss is its working end
   const c = new Container(), g = c.addChild(new Graphics());
@@ -333,7 +336,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   };
   let step = -1, ring = null, held = null; const tools = {};
   Promise.all(names.map(k => TOOL[k].draw ? null : Assets.load(`art/puzzle/${k}.png`))).then(tex => {
-    const gapX = Math.min(160, 520 / Math.max(1, names.filter(k => k !== 'mirror').length - 1));
+    const gapX = Math.min(150, 380 / Math.max(1, names.filter(k => k !== 'mirror').length - 1));      // (the whole row stays on the page, even with four tools)
     if (tl.dead) return;
     let col = 0;
     names.forEach((k, i) => {
@@ -347,7 +350,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
       face.moveTo(-4.5, 3).quadraticCurveTo(0, 9, 4.5, 3).stroke({ width: 2.3, color: 0x000000, cap: 'round' });
       tl.every(() => { if (sp.destroyed || face.destroyed) return; toolsC.addChild(face); face.position.copyFrom(toolsC.toLocal(sp.toGlobal(fpt))); face.alpha = sp.alpha; });
       }
-      const home = k === 'mirror' ? { x: cx + 330, y: 690 } : { x: cx + 350 + (col++) * gapX - (TOOL[k].draw ? 55 : 0), y: 300 };
+      const home = k === 'mirror' ? { x: cx + 330, y: 690 } : { x: cx + 330 + (col++) * gapX - 50, y: 300 };      // (a picture tool hangs from its tip, which is now on its left: its place moves left to keep it on the page)
       if (TOOL[k].draw) sp.hitArea = new Rectangle(-75, -90, 150, 490);      // thin things, easy to grab (a drawn tool stands under its tip; the others hang left of theirs)
       sp.position.set(home.x, home.y);
       sp.eventMode = 'static'; sp.cursor = 'pointer';
