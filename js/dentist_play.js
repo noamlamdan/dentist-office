@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=56';
-import { makeButton } from './art.js?v=56';
-import { BTN, homeButton } from './braces_ui.js?v=56';
-import { t } from './lang.js?v=56';
-import { SETS } from './puzzle_sets.js?v=56';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=57';
+import { makeButton } from './art.js?v=57';
+import { BTN, homeButton } from './braces_ui.js?v=57';
+import { t } from './lang.js?v=57';
+import { SETS } from './puzzle_sets.js?v=57';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -209,8 +209,11 @@ const TOOL = {
   // (Noam 2026-12-08: "the tools can clean things properly facing up, or you flip them ... they need to be mirrored as well").
   // face: where the art's own little face is (px in the picture); the game covers it and draws one that always stays upright.
   // (Noam 2026-12-08: for the top teeth the tools do not flip, "they can just turn 45 degrees and clean from the bottom up")
-  mirror: { tip: [0.1, 0.5], lean: 0.785, face: FACE_AT.mirror }, polisher: { tip: [0.16, 0.06], lean: 0, face: FACE_AT.polisher },
-  squirter: { tip: [0.2, 0.04], lean: 0, face: FACE_AT.squirter }, straw: { tip: [0.16, 0.04], lean: 0, face: FACE_AT.straw },
+  mirror: { tip: [0.1, 0.5], lean: 0.785, face: FACE_AT.mirror }, polisher: { tip: [0.16, 0.06], lean: 0.785, face: FACE_AT.polisher },
+  squirter: { tip: [0.2, 0.04], lean: 0.785, face: FACE_AT.squirter }, straw: { tip: [0.16, 0.04], lean: 0.785, face: FACE_AT.straw },
+  // Noam 2026-12-08 (later): "more intuitive to take the squirter and the straw and to turn them on a 45-degree angle to either clean the
+  // top or the bottom as opposed to have them straight up and down": held, they lean 45 degrees, tip up-left for the top teeth and (mirrored
+  // top to bottom) tip down-left for the bottom teeth; the handle trails off to the lower or upper left, under the finger.
   // Noam 2026-12-08: "Everywhere change the position of the tools to face left ... Then they're in a perfect position to be cleaning top
   // teeth": the three powered tools now bend to the LEFT (as they stand in the tray), so on the top teeth they work just as they are, with
   // no turn at all; on the bottom teeth they are mirrored top to bottom, as before.
@@ -405,7 +408,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
           const free = steps[step] && (steps[step].k === 'candy' || steps[step].k === 'drops');      // chasing things through the middle of the mouth: the tool never turns over, its tip stays just up and left of the finger
           const want = free ? false : L.rows === 1 ? true : low === null ? q.y > B.y : low ? q.y > B.y - 40 : q.y > B.y + 40;      // a little slack, so it does not flicker at the middle
           if (want !== low) { low = want; sp.scale.y = low ? -0.62 : 0.62; tl.stop(sp); tl.tween(sp, { rotation: low ? -TOOL[k].lean : TOOL[k].lean }, 0.15, E.out); }
-          sp.position.set(q.x - 60, q.y + (low ? 90 : -90));      // the finger holds the handle: the tip works just off its upper or lower left
+          sp.position.set(q.x + (TOOL[k].lean > 0 ? 60 : -60), q.y + (low ? 90 : -90));      // the finger holds the handle: the tip works just off it (to the right of it for the left-facing tools, whose handle trails left)
         };
         at(toolsC.toLocal(e.global));
         drag(e, {
