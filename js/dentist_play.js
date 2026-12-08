@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=37';
-import { makeButton } from './art.js?v=37';
-import { BTN, homeButton } from './braces_ui.js?v=37';
-import { t } from './lang.js?v=37';
-import { SETS } from './puzzle_sets.js?v=37';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=38';
+import { makeButton } from './art.js?v=38';
+import { BTN, homeButton } from './braces_ui.js?v=38';
+import { t } from './lang.js?v=38';
+import { SETS } from './puzzle_sets.js?v=38';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -75,7 +75,9 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
   homeButton(tl, ui);
   // back to the four choices: bottom left, where the movie page has its Intro and Inventions buttons (Noam 2026-12-08)
   const back = ui.addChild(makeButton(tl, { ...BTN.puzzle, r: 46, onTap: () => go('puzzle') })); back.position.set(78, 824);
-  tell(`Build the ${set.name}! Drag each part to its place.`); speak('say_start_' + key);
+  // Noam 2026-12-08: no "Build the chair! Drag each part to its place" any more. The invention stands whole on the left, wobbles, and
+  // falls apart onto the shelf, the way the syringe site's puzzle opens; that shows what to do without a word.
+  cap().classList.remove('on'); let live = false;
   // the name bubble: white, with a little tail, the same as the Intro and Inventions buttons' on the movie page
   const bub = ui.addChild(new Container()), bubG = bub.addChild(new Graphics()), bubT = bub.addChild(label('', 26)); bub.visible = false; let bubId = 0;
   function showName(name, x, y) {
@@ -111,16 +113,17 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
   let placed = 0; const done = {};
   Promise.all(PCS.flatMap(p => [Assets.load(`art/puzzle/${p.key}.png`), Assets.load(`art/puzzle/${p.key}-s.png`)])).then(tex => {
     if (tl.dead) return;
+    const loose = [];
     PCS.forEach((part, n) => {
       const goal = at(part), home = homes[part.key];
       const g = ghosts.addChild(new Sprite(tex[n * 2 + 1])); g.anchor.set(0.5); g.scale.set(K); g.position.set(goal.x, goal.y); g.zIndex = part.z;
-      const p = shelf.addChild(new Sprite(tex[n * 2])); p.anchor.set(0.5); p.position.set(home.x, home.y); p.scale.set(K);
+      const p = built.addChild(new Sprite(tex[n * 2])); p.anchor.set(0.5); p.position.set(goal.x, goal.y); p.scale.set(K); p.zIndex = part.z; loose.push({ p, home });      // whole at first
       p.eventMode = 'static'; p.cursor = 'pointer'; if (Math.max(part.w, part.h) * K < 90) {         // small pieces: an easy touch, but never reaching over a neighbour (a row of tiny pieces sits close together)
         const tiny = PCS.filter(o => o !== part && Math.max(o.w, o.h) * K < 90).map(o => Math.hypot(homes[o.key].x - home.x, homes[o.key].y - home.y));
         p.hitArea = new Circle(0, 0, Math.min(45, ...tiny.map(d_ => d_ / 2 - 1)) / K);
       }
       p.on('pointerdown', e => {
-        if (p.done) return;
+        if (p.done || !live) return;
         sfx.lift(); shelf.addChild(p);
         showName(part.name, p.x, p.y - part.h * K / 2 - 6); tell(part.line); speak('name_' + part.v, 'line_' + part.v);      // its name, then what it does
         const off = { x: p.x - shelf.toLocal(e.global).x, y: p.y - shelf.toLocal(e.global).y };
@@ -143,6 +146,19 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
         });
       });
     });
+    // the opening: whole, a wobble, then it pops apart onto the shelf (left to right, top to bottom)
+    ghosts.alpha = 0;
+    (async () => {
+      await tl.wait(0.8);
+      await tl.run(0.5, u => { built.x = Math.sin(u * 26) * 7 * u; });
+      built.x = 0; if (tl.dead) return;
+      const mid = at({ X: (x0 + x1) / 2, Y: (y0 + y1) / 2 });
+      sfx.pop(0.8); puff(mid, 0xffffff, 9, 22);
+      tl.tween(ghosts, { alpha: 1 }, 0.4);
+      loose.sort((a, b) => a.home.x - b.home.x || a.home.y - b.home.y);
+      await Promise.all(loose.map((q, i) => tl.wait(i * 0.06).then(() => { sfx.pop(1 + i * 0.05); shelf.addChild(q.p); return tl.tween(q.p, { x: q.home.x, y: q.home.y }, 0.5, E.outBack); })));
+      live = true;
+    })();
   }).catch(() => {});
   async function finish() {
     await tl.wait(0.4);
