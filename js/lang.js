@@ -12,6 +12,8 @@ const FR = {
  "Shiny teeth, Yeti!": "Quelles dents brillantes, Yeti!",
  "Lift piston": "Piston",
  "Oil tank": "Réservoir d'huile",
+ "Oh no, too much water! Let’s try again.": "Oh non, trop d'eau! On recommence.",
+ "Oh no, too many sugar bugs! Let’s try again.": "Oh non, trop de microbes du sucre! On recommence.",
  "Drip, drip! Catch the drops with the little straw.": "Plic, ploc! Attrape les gouttes avec la petite paille.",
  "Candy is flying by! Wash it away with the squirter.": "Des bonbons passent en volant! Chasse-les avec le jet d'eau.",
  "A sparkle is hopping from tooth to tooth! Catch it with the mirror.": "Une étincelle saute de dent en dent! Attrape-la avec le miroir.",

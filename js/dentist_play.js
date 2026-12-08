@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=59';
-import { makeButton } from './art.js?v=59';
-import { BTN, homeButton } from './braces_ui.js?v=59';
-import { t } from './lang.js?v=59';
-import { SETS } from './puzzle_sets.js?v=59';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=60';
+import { makeButton } from './art.js?v=60';
+import { BTN, homeButton } from './braces_ui.js?v=60';
+import { t } from './lang.js?v=60';
+import { SETS } from './puzzle_sets.js?v=60';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -19,7 +19,7 @@ const endButtons = (tl, ui, items, x, y) => items.forEach(([k, onTap], n) => {
 });
 
 // ---------- the voice: whatever the words at the top say is also said aloud (Noam 2026-12-08: "we always need audio") ----------
-const SAY = ['drops', 'candy', 'twinkle', 'polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', ...Object.keys(SETS).flatMap(k => ['pick_' + k, 'done_' + k])];
+const SAY = ['flood', 'toomany', 'drops', 'candy', 'twinkle', 'polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', ...Object.keys(SETS).flatMap(k => ['pick_' + k, 'done_' + k])];
 loadClips(Object.fromEntries(SAY.map(k => ['say_' + k, `voice/say_${k}.mp3`])));
 let voiceH = null, voiceId = 0;
 async function speak(...keys) {                  // one line after another; a new call cuts the old one off
@@ -334,13 +334,18 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   const names = ['mirror', 'floss', 'polisher', 'brush', 'squirter', 'straw'].filter(k => steps.some(q => q.tool === k));
   // the sugar bugs: little round fellows that wander over the teeth; they wait out of sight until their turn
   const bugsC = win.addChild(new Container()); bugsC.visible = false;
-  if (L.plan.includes('bugs')) for (let i = 0; i < Math.min(7, 3 + Math.floor(round / 3)); i++) {
+  const makeBug = i => {
     const tg = teeth[(i * 3 + 1) % teeth.length], g = bugsC.addChild(new Graphics()), r = 19 * s;
     g.circle(0, 0, r).fill(0x783382).circle(-r * 0.38, -r * 0.15, r * 0.3).fill(0xffffff).circle(r * 0.38, -r * 0.15, r * 0.3).fill(0xffffff)
       .circle(-r * 0.34, -r * 0.12, r * 0.14).fill(0x000000).circle(r * 0.42, -r * 0.12, r * 0.14).fill(0x000000);
     g.moveTo(-r * 0.3, r * 0.42).quadraticCurveTo(0, r * 0.7, r * 0.3, r * 0.42).stroke({ width: 3 * s, color: 0xffffff, cap: 'round' });
-    bugs.push({ g, life: 1, bx: tg.x, by: tg.y - 130 * s * tg.f, ph: i * 1.7, sp: 0.9 + 0.06 * Math.min(round, 14) + (i % 3) * 0.15 });
-  }
+    const q = { g, life: 1, bx: tg.x, by: tg.y - 130 * s * tg.f, ph: i * 1.7, sp: 0.9 + 0.06 * Math.min(round, 14) + (i % 3) * 0.15 }; bugs.push(q); return q;
+  };
+  const nb0 = L.plan.includes('bugs') ? Math.min(7, 3 + Math.floor(round / 3)) : 0; for (let i = 0; i < nb0; i++) makeBug(i);
+  // Noam 2026-12-08: "make it get more and more hard ... If you don't catch it in time, they pool up ... and then you lose kind of thing".
+  // The drops come faster and faster and every missed one raises the water in Yeti's mouth; the sugar bugs keep arriving. If the water
+  // reaches the top, or the bugs get to be too many, that step simply starts over ("Oh no ... Let's try again"): no sticker is lost.
+  const BUG_CAP = 11, bugEvery = Math.max(3.2, 6.5 - round * 0.15); let bugT = 0, failing = false;
   // ---- the moving things of the later rounds: drops (straw), candy (squirter), a hopping sparkle (mirror) ----
   const moversC = win.addChild(new Container()), drops = [], candies = []; let hop = null, caught = 0, need = 0, pips = [];
   const pipRow = n => {                               // how many are still to catch: a row of little rings under the window that fill in
@@ -349,9 +354,26 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   };
   const pipFill = i => { const g = pips[i]; if (g) { g.clear().circle(0, 0, 11).fill(0xffffff); punch(tl, g, 0.3, 0.3); } };
   const pipsOff = () => { pips.forEach(g => tl.tween(g, { alpha: 0 }, 0.4).then(() => g.destroy())); pips = []; };
+  const floodG = win.addChild(new Graphics()), FH = gumY - (B.y - 30), missMax = Math.max(6, 12 - Math.floor(round / 5)); let flood = 0, dropEl = 0;
+  const drawFlood = () => { floodG.clear(); if (flood > 0.005) { const top = gumY - flood * FH; floodG.rect(B.x - B.r, top, B.r * 2, gumY - top + 60).fill({ color: WATER, alpha: 0.8 }).rect(B.x - B.r, top, B.r * 2, 6).fill({ color: 0xffffff, alpha: 0.5 }); } };
+  const addDrop = t0 => { const g = moversC.addChild(new Graphics()); g.poly([-9, 0, 0, -20, 9, 0]).fill(WATER).circle(0, 4, 10.5).fill(WATER).circle(-3, 1, 3).fill({ color: 0xffffff, alpha: 0.7 }); g.visible = false; drops.push({ g, t: t0, on: false, vy: 0 }); };
+  const dropWait = () => Math.max(0.12, 0.9 - dropEl * 0.025) * (0.5 + Math.random());
   function startDrops() {
-    need = Math.min(10, 5 + Math.floor(round / 4)); caught = 0; pipRow(need);
-    for (let i = 0; i < 3; i++) { const g = moversC.addChild(new Graphics()); g.poly([-9, 0, 0, -20, 9, 0]).fill(WATER).circle(0, 4, 10.5).fill(WATER).circle(-3, 1, 3).fill({ color: 0xffffff, alpha: 0.7 }); g.visible = false; drops.push({ g, t: 0.4 + i * 0.9, on: false, vy: 0 }); }
+    need = Math.min(12, 6 + Math.floor(round / 4)); caught = 0; pipRow(need); dropEl = 0; flood = 0; drawFlood();
+    while (drops.length > 3) drops.pop().g.destroy();
+    while (drops.length < 3) addDrop(0.4 + drops.length * 0.9);
+    drops.forEach((q, i) => { q.on = false; q.g.visible = false; q.t = 0.4 + i * 0.9; });
+  }
+  function softFail(kind) {                           // too much: a gentle start-over of this one step
+    if (failing) return; failing = true;
+    sfx.boing(); tell(kind === 'drops' ? 'Oh no, too much water! Let’s try again.' : 'Oh no, too many sugar bugs! Let’s try again.'); speak(kind === 'drops' ? 'say_flood' : 'say_toomany');
+    if (kind === 'drops') {
+      drops.forEach(q => { q.on = false; q.g.visible = false; });
+      const f0 = flood; tl.run(1.6, u => { flood = f0 * (1 - u); drawFlood(); }).then(() => { startDrops(); failing = false; });
+    } else {
+      bugs.slice(nb0).forEach(q => { if (q.life > 0) { q.life = 0; tl.tween(q.g, { s: 0, alpha: 0 }, 0.4).then(() => { q.g.visible = false; }); } });
+      bugT = 0; tl.wait(1.8).then(() => { failing = false; });
+    }
   }
   function startCandy() {
     const n = Math.min(7, 3 + Math.floor(round / 4));
@@ -420,7 +442,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         });
       });
     });
-    window.__game = { movers: () => ({ drops: drops.filter(q => q.on).map(q => ({ x: q.g.x, y: q.g.y })), candies: candies.filter(q => q.life > 0).map(q => ({ x: q.g.x, y: q.g.y })), hop: hop && { x: hop.g.x, y: hop.g.y }, caught, need }), steps: steps.map(q => q.k), tools: steps.map(q => q.tool), homes: Object.fromEntries(Object.values(tools).map(q => [q.k, q.home])) };      // for the test script
+    window.__game = { state: () => ({ flood, failing, bugs: bugs.filter(q => q.life > 0).length, bugAt: bugs.filter(q => q.life > 0).map(q => ({ x: q.g.x, y: q.g.y })) }), movers: () => ({ drops: drops.filter(q => q.on).map(q => ({ x: q.g.x, y: q.g.y })), candies: candies.filter(q => q.life > 0).map(q => ({ x: q.g.x, y: q.g.y })), hop: hop && { x: hop.g.x, y: hop.g.y }, caught, need }), steps: steps.map(q => q.k), tools: steps.map(q => q.tool), homes: Object.fromEntries(Object.values(tools).map(q => [q.k, q.home])) };      // for the test script
     next(true);
   }).catch(e => console.error(e));
   function ringOn() {
@@ -448,9 +470,25 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     tick += dt; tw += dt;
     for (const q of bugs) if (q.life > 0) q.g.position.set(q.bx + Math.sin(tw * q.sp + q.ph) * 70 * s, q.by + Math.cos(tw * q.sp * 1.3 + q.ph) * 46 * s);
     const now = steps[step] && steps[step].k;         // the moving things keep moving whether or not a tool is held
-    if (now === 'drops') for (const q of drops) {
-      if (!q.on) { q.t -= dt; if (q.t <= 0) { q.g.position.set(B.x + (Math.random() - 0.5) * 2 * (B.r - 120), B.y - B.r + 24); q.vy = 105 + Math.random() * 55 + Math.min(round, 20) * 3; q.on = true; q.g.visible = true; q.g.alpha = 1; } }
-      else { q.g.y += q.vy * dt; if (q.g.y > gumY - 6) { q.on = false; q.g.visible = false; q.t = 0.4 + Math.random() * 0.8; sfx.drip(); } }
+    if (now === 'drops' && !failing) {
+      dropEl += dt;
+      if (drops.length < Math.min(6, 3 + Math.floor(dropEl / 7))) addDrop(0.2);      // more of them as time goes by
+      for (const q of drops) {
+        if (!q.on) { q.t -= dt; if (q.t <= 0) { q.g.position.set(B.x + (Math.random() - 0.5) * 2 * (B.r - 120), B.y - B.r + 24); q.vy = 105 + Math.random() * 55 + Math.min(round, 20) * 3 + dropEl * 2.5; q.on = true; q.g.visible = true; q.g.alpha = 1; } }
+        else {
+          q.g.y += q.vy * dt;
+          if (q.g.y > gumY - 6 - flood * FH) {         // missed: it lands in the water, and the water rises
+            q.on = false; q.g.visible = false; q.t = dropWait(); sfx.drip();
+            flood = Math.min(1, flood + 1 / missMax); drawFlood();
+            if (flood >= 1) softFail('drops');
+          }
+        }
+      }
+    }
+    if (now === 'bugs' && !failing) {                   // more sugar bugs keep arriving until they are all caught
+      const alive = bugs.filter(q => q.life > 0).length;
+      if (alive > 0) { bugT += dt; if (bugT > bugEvery) { bugT = 0; const q = makeBug(bugs.length); q.g.scale.set(0); tl.tween(q.g, { s: 1 }, 0.3, E.outBack); sfx.pop(0.7); } }
+      if (alive >= BUG_CAP) softFail('bugs');
     }
     if (now === 'candy') for (const q of candies) if (q.life > 0) {
       q.x -= q.v * dt * (q.wet ? 0.35 : 1); q.wet = false; if (q.x < B.x - B.r - 70) q.x = B.x + B.r + 70;
@@ -503,6 +541,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
       }
       if (!left) { sandOn = false; tl.tween(glass, { alpha: 0 }, 0.4); next(); }
     } else if (mode === 'bugs') {
+      if (failing) return;
       let left = 0;
       for (const q of bugs) {
         if (q.life <= 0) continue;
@@ -514,10 +553,14 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
       }
       if (!left) next();
     } else if (mode === 'drops') {
+      if (failing) return;
+      if (flood > 0.01 && p.y > gumY - flood * FH - 12 && Math.abs(p.x - B.x) < B.r) {      // the straw in the water drinks it down
+        flood = Math.max(0, flood - dt * 0.22); drawFlood(); if (tick > 0.12) { tick = 0; sfx.slurp(flood); }
+      }
       for (const q of drops) if (q.on && Math.hypot(p.x - q.g.x, p.y - q.g.y) < 56) {
-        q.on = false; q.g.visible = false; q.t = 0.5 + Math.random() * 0.6;
+        q.on = false; q.g.visible = false; q.t = dropWait();
         pipFill(caught); caught++; sfx.slurp(0.6); sparkle({ x: q.g.x, y: q.g.y }, [0xffffff, WATER], 5, 60);
-        if (caught >= need) { drops.forEach(o => { o.on = false; o.g.visible = false; o.t = 1e9; }); pipsOff(); next(); return; }
+        if (caught >= need) { drops.forEach(o => { o.on = false; o.g.visible = false; o.t = 1e9; }); pipsOff(); const f0 = flood; tl.run(0.8, u => { flood = f0 * (1 - u); drawFlood(); }); next(); return; }
       }
     } else if (mode === 'candy') {
       let left = 0;
