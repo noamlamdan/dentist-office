@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=28';
-import { makeButton } from './art.js?v=28';
-import { BTN, homeButton } from './braces_ui.js?v=28';
-import { t } from './lang.js?v=28';
-import { SETS } from './puzzle_sets.js?v=28';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=30';
+import { makeButton } from './art.js?v=30';
+import { BTN, homeButton } from './braces_ui.js?v=30';
+import { t } from './lang.js?v=30';
+import { SETS } from './puzzle_sets.js?v=30';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -46,7 +46,7 @@ const ORDER = ['chair', 'light', 'tools', 'xray'];
 // pieces left to right. Columns share one height and rows share their column's width, so every edge is flush.
 const SHELVES = {
   light: [[['light-arm']], [['light-shade'], ['light-rim'], ['light-lens1', 'light-lens2', 'light-lens3'], ['light-hub', 'light-chip1', 'light-chip2', 'light-chip3']]],
-  chair: [[['backrest']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest']], [['leg-rest'], ['foot-pedal']]],
+  chair: [[['backrest']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest']], [['leg-rest'], ['oil-tank', 'motor', 'pump', 'valve', 'computer'], ['foot-pedal']]],
   tools: [[['tool-stand']], [['tool-tray'], ['squirter', 'straw', 'polisher', 'mirror']]],
   xray: [[['xray-column']], [['xray-screen']], [['xray-arm'], ['xray-base', 'xray-wheel1', 'xray-wheel2'], ['xray-head', 'xray-tube']], [['xray-beam']]],
 };
@@ -115,7 +115,10 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
       const goal = at(part), home = homes[part.key];
       const g = ghosts.addChild(new Sprite(tex[n * 2 + 1])); g.anchor.set(0.5); g.scale.set(K); g.position.set(goal.x, goal.y); g.zIndex = part.z;
       const p = shelf.addChild(new Sprite(tex[n * 2])); p.anchor.set(0.5); p.position.set(home.x, home.y); p.scale.set(K);
-      p.eventMode = 'static'; p.cursor = 'pointer'; if (Math.max(part.w, part.h) * K < 90) p.hitArea = new Circle(0, 0, 45 / K);      // small pieces: an easy touch
+      p.eventMode = 'static'; p.cursor = 'pointer'; if (Math.max(part.w, part.h) * K < 90) {         // small pieces: an easy touch, but never reaching over a neighbour (a row of tiny pieces sits close together)
+        const tiny = PCS.filter(o => o !== part && Math.max(o.w, o.h) * K < 90).map(o => Math.hypot(homes[o.key].x - home.x, homes[o.key].y - home.y));
+        p.hitArea = new Circle(0, 0, Math.min(45, ...tiny.map(d_ => d_ / 2 - 1)) / K);
+      }
       p.on('pointerdown', e => {
         if (p.done) return;
         sfx.lift(); shelf.addChild(p);

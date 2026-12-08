@@ -1,6 +1,6 @@
 // The four puzzles: the light, the chair, the tools, the X-ray machine. X, Y: each piece's middle in the finished machine, in the art's own px (y down).
 // v: its voice clips (voice/<v>.mp3 = its name, voice/line_<v>.mp3 = what it does). cover: the pieces it hides (it stays see-through until they are in).
-// Chair and tools pieces are the 91 app puzzle's; light and X-ray pieces are cut from the movie's drawings by make_pieces.py.
+// Chair and tools pieces are the 91 app puzzle's (the chair's inside pieces, tank to computer, are cut from the movie by make_chair_inside.py); light and X-ray pieces are cut from the movie's drawings by make_pieces.py.
 export const SETS = {
  "light": {
   "name": "light",
@@ -155,6 +155,61 @@ export const SETS = {
     ]
    },
    {
+    "key": "oil-tank",
+    "v": "oil-tank",
+    "name": "Oil tank",
+    "line": "The oil tank holds the oil that lifts the chair.",
+    "X": -778.0,
+    "Y": -104.8,
+    "w": 108,
+    "h": 108,
+    "z": 8.5
+   },
+   {
+    "key": "motor",
+    "v": "motor",
+    "name": "Motor",
+    "line": "The motor spins the pump.",
+    "X": -660.0,
+    "Y": -122.8,
+    "w": 96,
+    "h": 52,
+    "z": 8.5
+   },
+   {
+    "key": "pump",
+    "v": "pump",
+    "name": "Pump",
+    "line": "The pump pushes the oil along its pipe.",
+    "X": -666.0,
+    "Y": -84.8,
+    "w": 64,
+    "h": 64,
+    "z": 8.5
+   },
+   {
+    "key": "valve",
+    "v": "valve",
+    "name": "Valve",
+    "line": "The valve opens to let the oil through.",
+    "X": -546.0,
+    "Y": -94.8,
+    "w": 60,
+    "h": 76,
+    "z": 8.5
+   },
+   {
+    "key": "computer",
+    "v": "computer",
+    "name": "Computer",
+    "line": "The little computer listens to the foot pedal.",
+    "X": -182.0,
+    "Y": -116.8,
+    "w": 132,
+    "h": 68,
+    "z": 8.5
+   },
+   {
     "key": "foot-plate",
     "v": "foot-plate",
     "name": "Foot plate",
@@ -163,7 +218,14 @@ export const SETS = {
     "Y": -94.8,
     "w": 818,
     "h": 142,
-    "z": 9
+    "z": 9,
+    "cover": [
+     "oil-tank",
+     "motor",
+     "pump",
+     "valve",
+     "computer"
+    ]
    },
    {
     "key": "foot-pedal",
