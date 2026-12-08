@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=47';
-import { makeButton } from './art.js?v=47';
-import { BTN, homeButton } from './braces_ui.js?v=47';
-import { t } from './lang.js?v=47';
-import { SETS } from './puzzle_sets.js?v=47';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=49';
+import { makeButton } from './art.js?v=49';
+import { BTN, homeButton } from './braces_ui.js?v=49';
+import { t } from './lang.js?v=49';
+import { SETS } from './puzzle_sets.js?v=49';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -19,7 +19,7 @@ const endButtons = (tl, ui, items, x, y) => items.forEach(([k, onTap], n) => {
 });
 
 // ---------- the voice: whatever the words at the top say is also said aloud (Noam 2026-12-08: "we always need audio") ----------
-const SAY = ['polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', ...Object.keys(SETS).flatMap(k => ['pick_' + k, 'done_' + k])];
+const SAY = ['drops', 'candy', 'twinkle', 'polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', ...Object.keys(SETS).flatMap(k => ['pick_' + k, 'done_' + k])];
 loadClips(Object.fromEntries(SAY.map(k => ['say_' + k, `voice/say_${k}.mp3`])));
 let voiceH = null, voiceId = 0;
 async function speak(...keys) {                  // one line after another; a new call cuts the old one off
@@ -236,13 +236,23 @@ const STEP = {
   polish: { tool: 'polisher', key: 'say_polish', words: 'Sticky spots on Yeti’s teeth! Drag the polisher over each spot to rub it away.' },
   wash: { tool: 'squirter', key: 'say_squirt', words: 'Bubbles! Drag the squirter over them to wash them off.' },
   straw: { tool: 'straw', key: 'say_straw', words: 'Now drag the little straw into the water to drink it up.' },
+  // things that MOVE and have to be caught (from the 9th sticker on)
+  drops: { tool: 'straw', key: 'say_drops', words: 'Drip, drip! Catch the drops with the little straw.' },
+  candy: { tool: 'squirter', key: 'say_candy', words: 'Candy is flying by! Wash it away with the squirter.' },
+  twinkle: { tool: 'mirror', key: 'say_twinkle', words: 'A sparkle is hopping from tooth to tooth! Catch it with the mirror.' },
 };
 // After level 5 the game keeps changing (Noam 2026-12-08: "after 5 stars it gets repetitive"): flossing between the teeth, a toothbrush round
 // against a sand timer (no losing: finish in time and the sticker is gold; if the sand runs out it just turns over), and sugar bugs that wander
 // and have to be caught. From level 6 the rounds rotate through five different plans.
 const LATER = [['mirror', 'floss', 'polish', 'wash', 'straw'], ['brush', 'wash', 'straw'], ['bugs', 'polish', 'wash', 'straw'], ['floss', 'polish', 'brush', 'wash', 'straw'], ['mirror', 'food', 'bugs', 'polish', 'wash', 'straw']];
+// From the 9th round on (Noam 2026-12-08: "after 8 stickers, it feels redundant ... a time-based or a catching something that's moving"),
+// three new kinds of step join in, all about catching things that move: drops falling from the top to catch with the straw, candy
+// flying across to wash away with the squirter, and a sparkle hopping from tooth to tooth to catch with the mirror. They get a little
+// quicker as the rounds go on; nothing is ever lost (a missed drop falls again, a candy comes round again).
+const LATER2 = [['twinkle', 'polish', 'wash', 'straw'], ['candy', 'floss', 'brush', 'wash', 'straw'], ['bugs', 'drops', 'polish', 'wash', 'straw'],
+  ['twinkle', 'food', 'candy', 'polish', 'wash', 'straw'], ['brush', 'drops', 'wash', 'straw'], ['floss', 'twinkle', 'bugs', 'polish', 'wash', 'straw']];
 function levelOf(n) {
-  const plan = n === 1 ? ['polish', 'wash', 'straw'] : n === 2 ? ['mirror', 'polish', 'wash', 'straw'] : n <= 5 ? ['mirror', 'food', 'polish', 'wash', 'straw'] : LATER[(n - 6) % LATER.length];
+  const plan = n === 1 ? ['polish', 'wash', 'straw'] : n === 2 ? ['mirror', 'polish', 'wash', 'straw'] : n <= 5 ? ['mirror', 'food', 'polish', 'wash', 'straw'] : n <= 8 ? LATER[(n - 6) % LATER.length] : LATER2[(n - 9) % LATER2.length];
   return { n: n <= 6 ? [3, 4, 5, 4, 5, 5][n - 1] : 4 + (n % 2), rows: n >= 4 ? 2 : 1, sticky: n >= 5, extra: n >= 6 && n % 2 === 0, plan, hidden: plan.includes('mirror'), food: plan.includes('food') };
 }
 export const savedLevel = () => { try { return Math.max(1, Number(localStorage.getItem('dentist-game-level')) || 1); } catch (e) { return 1; } };
@@ -324,6 +334,34 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     g.moveTo(-r * 0.3, r * 0.42).quadraticCurveTo(0, r * 0.7, r * 0.3, r * 0.42).stroke({ width: 3 * s, color: 0xffffff, cap: 'round' });
     bugs.push({ g, life: 1, bx: tg.x, by: tg.y - 130 * s * tg.f, ph: i * 1.7, sp: 0.9 + 0.06 * Math.min(round, 14) + (i % 3) * 0.15 });
   }
+  // ---- the moving things of the later rounds: drops (straw), candy (squirter), a hopping sparkle (mirror) ----
+  const moversC = win.addChild(new Container()), drops = [], candies = []; let hop = null, caught = 0, need = 0, pips = [];
+  const pipRow = n => {                               // how many are still to catch: a row of little rings under the window that fill in
+    pips.forEach(g => g.destroy()); pips = [];
+    for (let i = 0; i < n; i++) { const g = ui.addChild(new Graphics().circle(0, 0, 9).stroke({ width: 4, color: 0xffffff })); g.position.set(B.x + (i - (n - 1) / 2) * 30, B.y + B.r + 34); pips.push(g); }
+  };
+  const pipFill = i => { const g = pips[i]; if (g) { g.clear().circle(0, 0, 11).fill(0xffffff); punch(tl, g, 0.3, 0.3); } };
+  const pipsOff = () => { pips.forEach(g => tl.tween(g, { alpha: 0 }, 0.4).then(() => g.destroy())); pips = []; };
+  function startDrops() {
+    need = Math.min(10, 5 + Math.floor(round / 4)); caught = 0; pipRow(need);
+    for (let i = 0; i < 3; i++) { const g = moversC.addChild(new Graphics()); g.poly([-9, 0, 0, -20, 9, 0]).fill(WATER).circle(0, 4, 10.5).fill(WATER).circle(-3, 1, 3).fill({ color: 0xffffff, alpha: 0.7 }); g.visible = false; drops.push({ g, t: 0.4 + i * 0.9, on: false, vy: 0 }); }
+  }
+  function startCandy() {
+    const n = Math.min(7, 3 + Math.floor(round / 4));
+    for (let i = 0; i < n; i++) {
+      const g = moversC.addChild(new Graphics()), c = [0xf186b5, 0xf7931e, 0x63bd7d, 0x3f9be0][i % 4];
+      g.poly([-14, 0, -30, -12, -30, 12]).fill(c).poly([14, 0, 30, -12, 30, 12]).fill(c).roundRect(-17, -12, 34, 24, 10).fill(c).roundRect(-5, -12, 10, 24, 2).fill({ color: 0xffffff, alpha: 0.75 });
+      candies.push({ g, life: 1, x: B.x + B.r + 70 + i * 170, y0: L.rows === 2 ? B.y + ((i % 3) - 1) * 46 : B.y - 70 - (i % 3) * 52, v: 80 + 6 * Math.min(round, 18) + (i % 3) * 22, ph: i * 1.3 });
+    }
+  }
+  const hopSpot = i => ({ x: teeth[i].x, y: teeth[i].y - 130 * s * teeth[i].f });
+  function hopTo(i) { hop.i = i; hop.t = 0; const q = hopSpot(i); hop.g.position.set(q.x, q.y); hop.g.scale.set(0); tl.stop(hop.g); tl.tween(hop.g, { s: 1 }, 0.25, E.outBack); }
+  function startTwinkle() {
+    need = round > 14 ? 6 : 5; caught = 0; pipRow(need);
+    const g = moversC.addChild(new Graphics()); g.circle(0, 0, 34 * s).fill({ color: 0xf2e703, alpha: 0.35 }); star4(g, 30 * s);
+    hop = { g, i: 0, t: 0, every: Math.max(1.0, 2.0 - round * 0.04) }; hopTo(Math.floor(Math.random() * teeth.length));
+  }
+  const hopOn = () => { let i = Math.floor(Math.random() * (teeth.length - 1)); if (i >= hop.i) i++; hopTo(i); };
   // the sand timer of the toothbrush round
   const glass = ui.addChild(new Graphics()); glass.position.set(cx + 190, 250);      // clear of the words at the top glass.visible = false;
   let sand = 0, sandOn = false, late = false; const SAND_T = Math.max(14, teeth.length * 3.2);
@@ -362,7 +400,8 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         toolsC.addChild(sp); tl.stop(sp);
         let low = null;                              // working on the bottom teeth (mirrored, tip down) or the top teeth (tip up)
         const at = q => {
-          const want = L.rows === 1 ? true : low === null ? q.y > B.y : low ? q.y > B.y - 40 : q.y > B.y + 40;      // a little slack, so it does not flicker at the middle
+          const free = steps[step] && (steps[step].k === 'candy' || steps[step].k === 'drops');      // chasing things through the middle of the mouth: the tool never turns over, its tip stays just up and left of the finger
+          const want = free ? false : L.rows === 1 ? true : low === null ? q.y > B.y : low ? q.y > B.y - 40 : q.y > B.y + 40;      // a little slack, so it does not flicker at the middle
           if (want !== low) { low = want; sp.scale.y = low ? -0.62 : 0.62; tl.stop(sp); tl.tween(sp, { rotation: low ? -TOOL[k].lean : TOOL[k].lean }, 0.15, E.out); }
           sp.position.set(q.x - 60, q.y + (low ? 90 : -90));      // the finger holds the handle: the tip works just off its upper or lower left
         };
@@ -373,7 +412,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         });
       });
     });
-    window.__game = { steps: steps.map(q => q.k), tools: steps.map(q => q.tool), homes: Object.fromEntries(Object.values(tools).map(q => [q.k, q.home])) };      // for the test script
+    window.__game = { movers: () => ({ drops: drops.filter(q => q.on).map(q => ({ x: q.g.x, y: q.g.y })), candies: candies.filter(q => q.life > 0).map(q => ({ x: q.g.x, y: q.g.y })), hop: hop && { x: hop.g.x, y: hop.g.y }, caught, need }), steps: steps.map(q => q.k), tools: steps.map(q => q.tool), homes: Object.fromEntries(Object.values(tools).map(q => [q.k, q.home])) };      // for the test script
     next(true);
   }).catch(e => console.error(e));
   function ringOn() {
@@ -388,6 +427,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     Object.values(tools).forEach(q => { q.sp.alpha = q.k === st.tool ? 1 : 0.4; });
     if (st.k === 'bugs') { bugsC.visible = true; bugs.forEach((q, i) => { q.g.scale.set(0); tl.wait(i * 0.08).then(() => tl.tween(q.g, { s: 1 }, 0.3, E.outBack)); }); }
     if (st.k === 'brush') { glass.visible = true; sand = 0; sandOn = false; late = false; drawGlass(); }
+    if (st.k === 'drops') startDrops(); if (st.k === 'candy') startCandy(); if (st.k === 'twinkle') startTwinkle();
     tell(st.words);
     const keys = [st.key];
     if (first && round === 4) keys.unshift('say_top');                    // the first time both rows show
@@ -399,6 +439,16 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   tl.every(dt => {
     tick += dt; tw += dt;
     for (const q of bugs) if (q.life > 0) q.g.position.set(q.bx + Math.sin(tw * q.sp + q.ph) * 70 * s, q.by + Math.cos(tw * q.sp * 1.3 + q.ph) * 46 * s);
+    const now = steps[step] && steps[step].k;         // the moving things keep moving whether or not a tool is held
+    if (now === 'drops') for (const q of drops) {
+      if (!q.on) { q.t -= dt; if (q.t <= 0) { q.g.position.set(B.x + (Math.random() - 0.5) * 2 * (B.r - 120), B.y - B.r + 24); q.vy = 105 + Math.random() * 55 + Math.min(round, 20) * 3; q.on = true; q.g.visible = true; q.g.alpha = 1; } }
+      else { q.g.y += q.vy * dt; if (q.g.y > gumY - 6) { q.on = false; q.g.visible = false; q.t = 0.4 + Math.random() * 0.8; sfx.drip(); } }
+    }
+    if (now === 'candy') for (const q of candies) if (q.life > 0) {
+      q.x -= q.v * dt * (q.wet ? 0.35 : 1); q.wet = false; if (q.x < B.x - B.r - 70) q.x = B.x + B.r + 70;
+      q.g.position.set(q.x, q.y0 + Math.sin(tw * 2 + q.ph) * 26); q.g.rotation = Math.sin(tw * 3 + q.ph) * 0.3;
+    }
+    if (now === 'twinkle' && hop) { hop.t += dt; hop.g.rotation = tw * 0.9; if (hop.t > hop.every) hopOn(); }
     if (sandOn && steps[step] && steps[step].k === 'brush') {
       sand += dt; drawGlass();
       if (sand >= SAND_T) { sand = 0; late = true; tell('Almost there! Keep brushing.'); speak('say_almost'); tl.tween(glass, { rotation: glass.rotation + Math.PI }, 0.5, E.outBack); }
@@ -446,6 +496,30 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         if (q.life > 0) left++;
       }
       if (!left) next();
+    } else if (mode === 'drops') {
+      for (const q of drops) if (q.on && Math.hypot(p.x - q.g.x, p.y - q.g.y) < 56) {
+        q.on = false; q.g.visible = false; q.t = 0.5 + Math.random() * 0.6;
+        pipFill(caught); caught++; sfx.slurp(0.6); sparkle({ x: q.g.x, y: q.g.y }, [0xffffff, WATER], 5, 60);
+        if (caught >= need) { drops.forEach(o => { o.on = false; o.g.visible = false; o.t = 1e9; }); pipsOff(); next(); return; }
+      }
+    } else if (mode === 'candy') {
+      let left = 0;
+      for (const q of candies) {
+        if (q.life <= 0) continue;
+        if (Math.hypot(p.x - q.g.x, p.y - q.g.y) < 62) {
+          q.wet = true; q.life -= dt * 2.2; q.g.alpha = 0.35 + 0.65 * Math.max(0, q.life);
+          if (tick > 0.08) { tick = 0; sfx.drip(); const w_ = win.addChild(new Graphics().ellipse(0, 0, 7, 11).fill(WATER)); w_.position.set(q.g.x + (Math.random() - 0.5) * 30, q.g.y); tl.tween(w_, { y: w_.y + 90, alpha: 0 }, 0.3, E.in).then(() => w_.destroy()); }
+          if (q.life <= 0) { sfx.pop(1.1); sparkle({ x: q.g.x, y: q.g.y }, [0xffffff, 0xf186b5], 6, 70); tl.tween(q.g, { s: 0, alpha: 0 }, 0.2).then(() => { q.g.visible = false; }); }
+        }
+        if (q.life > 0) left++;
+      }
+      if (!left) next();
+    } else if (mode === 'twinkle') {
+      if (hop && Math.hypot(p.x - hop.g.x, p.y - hop.g.y) < 60 * s + 34) {
+        pipFill(caught); caught++; sfx.plink(2 + caught); sparkle({ x: hop.g.x, y: hop.g.y }, [0xffffff, 0xf2e703], 7, 80);
+        if (caught >= need) { const g = hop.g; hop = null; tl.tween(g, { s: 0, alpha: 0 }, 0.25).then(() => g.destroy()); pipsOff(); next(); return; }
+        hopOn();
+      }
     } else if (mode === 'mirror') {
       let left = 0;
       for (const q of spots) {
