@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=19';
-import { makeButton } from './art.js?v=19';
-import { BTN, homeButton } from './braces_ui.js?v=19';
-import { t } from './lang.js?v=19';
-import { SETS } from './puzzle_sets.js?v=19';
+import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=21';
+import { makeButton } from './art.js?v=21';
+import { BTN, homeButton } from './braces_ui.js?v=21';
+import { t } from './lang.js?v=21';
+import { SETS } from './puzzle_sets.js?v=21';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -41,20 +41,20 @@ loadClips(Object.fromEntries(Object.values(SETS).flatMap(s_ => s_.pieces).flatMa
 const tell = words => { cap().textContent = t(words); cap().classList.add('on'); };       // shows only while the captions are on
 // Noam 2026-12-08: four puzzles, one for each thing in the office, and a first screen to choose from: the light, the chair, the tools,
 // the X-ray machine.
-const ORDER = ['light', 'chair', 'tools', 'xray'];
+const ORDER = ['chair', 'light', 'tools', 'xray'];
 // Where the loose pieces wait: one neat rectangle for each puzzle. A shelf is columns side by side; a column is rows top to bottom; a row is
 // pieces left to right. Columns share one height and rows share their column's width, so every edge is flush.
 const SHELVES = {
   light: [[['light-arm']], [['light-shade'], ['light-rim'], ['light-lens1', 'light-lens2', 'light-lens3'], ['light-hub', 'light-chip1', 'light-chip2', 'light-chip3']]],
   chair: [[['backrest']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest']], [['leg-rest'], ['foot-pedal']]],
   tools: [[['tool-stand']], [['tool-tray'], ['squirter', 'straw', 'polisher', 'mirror']]],
-  xray: [[['xray-column']], [['xray-screen']], [['xray-arm'], ['xray-base', 'xray-wheel1', 'xray-wheel2'], ['xray-head', 'xray-tube']]],
+  xray: [[['xray-column']], [['xray-screen']], [['xray-arm'], ['xray-base', 'xray-wheel1', 'xray-wheel2'], ['xray-head', 'xray-tube']], [['xray-beam']]],
 };
 defineScreen('puzzle', ({ view, tl }) => {
   const { cx } = stage;
   view.addChild(new Graphics().rect(-400, -400, 2400, 1700).fill(BG));
   const ui = view.addChild(new Container()); homeButton(tl, ui);
-  tell('Which one do you want to build? The light, the chair, the tools, or the X-ray machine?'); speak('say_choose');
+  tell('Which one do you want to build? The chair, the light, the tools, or the X-ray machine?'); speak('say_choose');
   ORDER.forEach((k, n) => {
     const c = view.addChild(new Container()), x = cx + (n - 1.5) * 330, y = 500, r = 140;
     c.position.set(x, y);
@@ -155,7 +155,7 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
 
 // ---------- the game: shine Yeti's teeth ----------
 // Levels build up (Noam 2026-12-08: "it needs to build up different levels, different difficulties, keep engaging"):
-//   1  three teeth: polish the spots, wash the bubbles, drink the water
+//   1  three teeth a row: polish the spots, wash the bubbles, drink the water
 //   2  four teeth, and some spots are hiding: the mirror finds them first
 //   3  five teeth, and food is stuck between them: the squirter washes it out
 //   4  top and bottom teeth
@@ -173,10 +173,15 @@ function toothShape(s, f = 1) {                 // f = -1: a top tooth, hanging 
   g.moveTo(-9 * s, ey + 12 * s).quadraticCurveTo(0, ey + 24 * s, 9 * s, ey + 12 * s).stroke({ width: 4.2 * s, color: 0x000000, cap: 'round' });
   return g;
 }
+const FACE_AT = {"polisher": {"x": 52.5, "y": 362.5, "w": 81, "h": 37, "col": "f9b9d2", "W": 197, "H": 495}, "squirter": {"x": 72.5, "y": 338.5, "w": 81, "h": 37, "col": "5ea5c9", "W": 139, "H": 471}, "straw": {"x": 52.5, "y": 349.5, "w": 81, "h": 37, "col": "f7931e", "W": 138, "H": 482}, "mirror": {"x": 275.0, "y": 82.0, "w": 68, "h": 32, "col": "c9ced6", "W": 390, "H": 156}};
 const TOOL = {
-  // tip: where the working end is in the art; work: how it is turned while held, so its tip points down at the teeth and the handle goes up
-  // to the hand (Noam 2026-12-08: "coming at the teeth from the top. That is how dentists do it")
-  mirror: { tip: [0.1, 0.5], work: -1.0 }, polisher: { tip: [0.84, 0.06], work: -2.5 }, squirter: { tip: [0.8, 0.04], work: -2.5 }, straw: { tip: [0.84, 0.04], work: -2.5 },
+  // tip: where the working end is in the art. lean: how far a held tool leans, so its handle goes off to the right, to a right hand.
+  // On the TOP teeth the tip points up; on the BOTTOM teeth the tool is mirrored top to bottom, so the tip points down
+  // (Noam 2026-12-08: "the tools can clean things properly facing up, or you flip them ... they need to be mirrored as well").
+  // face: where the art's own little face is (px in the picture); the game covers it and draws one that always stays upright.
+  // (Noam 2026-12-08: for the top teeth the tools do not flip, "they can just turn 45 degrees and clean from the bottom up")
+  mirror: { tip: [0.1, 0.5], lean: 0.785, face: FACE_AT.mirror }, polisher: { tip: [0.84, 0.06], lean: -0.785, face: FACE_AT.polisher },
+  squirter: { tip: [0.8, 0.04], lean: -0.785, face: FACE_AT.squirter }, straw: { tip: [0.84, 0.04], lean: -0.785, face: FACE_AT.straw },
 };
 const STEP = {
   mirror: { tool: 'mirror', key: 'say_mirror', words: 'Some spots are hiding. Drag the mirror over the teeth to find them.' },
@@ -255,6 +260,13 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     let col = 0;
     names.forEach((k, i) => {
       const sp = toolsC.addChild(new Sprite(tex[i])); sp.anchor.set(...TOOL[k].tip); sp.scale.set(0.62);
+      // its face: the drawn one is covered in the body's colour, and a new one rides along, always the right way up
+      const F = TOOL[k].face, fpt = { x: F.x - TOOL[k].tip[0] * F.W, y: F.y - TOOL[k].tip[1] * F.H };
+      sp.addChild(new Graphics().roundRect(fpt.x - F.w / 2, fpt.y - F.h / 2, F.w, F.h, 8).fill(parseInt(F.col, 16)));
+      const face = toolsC.addChild(new Graphics());
+      face.circle(-8.5, -2.5, 3.4).fill(0x000000).circle(8.5, -2.5, 3.4).fill(0x000000).ellipse(-17, 4, 5.6, 3.4).fill(0xf87964).ellipse(17, 4, 5.6, 3.4).fill(0xf87964);
+      face.moveTo(-4.5, 3).quadraticCurveTo(0, 9, 4.5, 3).stroke({ width: 2.3, color: 0x000000, cap: 'round' });
+      tl.every(() => { if (sp.destroyed || face.destroyed) return; toolsC.addChild(face); face.position.copyFrom(toolsC.toLocal(sp.toGlobal(fpt))); face.alpha = sp.alpha; });
       const home = k === 'mirror' ? { x: cx + 330, y: 690 } : { x: cx + 350 + (col++) * 160, y: 300 }; sp.position.set(home.x, home.y);
       sp.eventMode = 'static'; sp.cursor = 'pointer';
       const tool = { k, sp, home }; tools[k] = tool;
@@ -262,12 +274,17 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         if (step >= steps.length) return;
         if (k !== steps[step].tool) { sfx.boing(); punch(tl, sp, 0.1, 0.35); tell(steps[step].words); speak(steps[step].key); return; }      // not its turn: a wobble, and the words again
         sfx.lift(); held = tool; if (ring) { ring.stop(); ring = null; }
-        toolsC.addChild(sp); tl.stop(sp); tl.tween(sp, { rotation: TOOL[k].work }, 0.18, E.out);
-        const at = q => sp.position.set(q.x - 60, q.y + 90);      // the finger holds the handle: the tip works just below and to the left of it
+        toolsC.addChild(sp); tl.stop(sp);
+        let low = null;                              // working on the bottom teeth (mirrored, tip down) or the top teeth (tip up)
+        const at = q => {
+          const want = L.rows === 1 ? true : low === null ? q.y > B.y : low ? q.y > B.y - 40 : q.y > B.y + 40;      // a little slack, so it does not flicker at the middle
+          if (want !== low) { low = want; sp.scale.y = low ? -0.62 : 0.62; tl.stop(sp); tl.tween(sp, { rotation: low ? -TOOL[k].lean : TOOL[k].lean }, 0.15, E.out); }
+          sp.position.set(q.x - 60, q.y + (low ? 90 : -90));      // the finger holds the handle: the tip works just off its upper or lower left
+        };
         at(toolsC.toLocal(e.global));
         drag(e, {
           move(q) { at(q); },
-          end() { held = null; tl.tween(sp, { x: home.x, y: home.y, rotation: 0 }, 0.3, E.outBack); if (step < steps.length) ringOn(); },
+          end() { held = null; sp.scale.y = 0.62; tl.stop(sp); tl.tween(sp, { x: home.x, y: home.y, rotation: 0 }, 0.3, E.outBack); if (step < steps.length) ringOn(); },
         });
       });
     });

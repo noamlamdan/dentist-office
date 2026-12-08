@@ -386,6 +386,17 @@ export const SETS = {
     "w": 488,
     "h": 1064,
     "z": 2
+   },
+   {
+    "key": "xray-beam",
+    "v": "xray-beam",
+    "name": "X-ray beam",
+    "line": "The X-ray beam shoots out of the head, straight at the tooth.",
+    "X": 1989.0,
+    "Y": 499.6,
+    "w": 510,
+    "h": 453,
+    "z": 4.5
    }
   ]
  }
