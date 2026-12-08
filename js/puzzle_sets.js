@@ -130,42 +130,6 @@ export const SETS = {
   "name": "dentist chair",
   "pieces": [
    {
-    "key": "lift-piston",
-    "v": "lift-piston",
-    "name": "Lift piston",
-    "line": "The lift piston pushes the whole chair up.",
-    "X": -426.0,
-    "Y": -231.2,
-    "w": 172,
-    "h": 417,
-    "z": 7
-   },
-   {
-    "key": "chair-base",
-    "v": "chair-base",
-    "name": "Chair base",
-    "line": "The base holds the chair up. The piston hides inside it.",
-    "X": -426.0,
-    "Y": -316.8,
-    "w": 314,
-    "h": 378,
-    "z": 8,
-    "cover": [
-     "lift-piston"
-    ]
-   },
-   {
-    "key": "pipe",
-    "v": "pipe",
-    "name": "Pipe",
-    "line": "The pipe carries the oil from the tank to the piston.",
-    "X": -607.0,
-    "Y": -84.8,
-    "w": 274,
-    "h": 34,
-    "z": 8.2
-   },
-   {
     "key": "wires",
     "v": "wires",
     "name": "Wires",
@@ -174,14 +138,51 @@ export const SETS = {
     "Y": -151.8,
     "w": 398,
     "h": 78,
-    "z": 8.3
+    "z": 6.5
+   },
+   {
+    "key": "lift-piston",
+    "v": "lift-piston",
+    "name": "Lift piston",
+    "line": "The lift piston pushes the whole chair up.",
+    "X": -426.0,
+    "Y": -237.8,
+    "w": 166,
+    "h": 398,
+    "z": 7
+   },
+   {
+    "key": "chair-base",
+    "v": "chair-base",
+    "name": "Chair base",
+    "line": "The base holds the chair up. The piston hides inside it.",
+    "X": -426.0,
+    "Y": -284.8,
+    "w": 308,
+    "h": 308,
+    "z": 8,
+    "cover": [
+     "lift-piston",
+     "wires"
+    ]
+   },
+   {
+    "key": "pipe",
+    "v": "pipe",
+    "name": "Pipe",
+    "line": "The pipe carries the oil from the tank to the piston.",
+    "X": -593.0,
+    "Y": -84.8,
+    "w": 246,
+    "h": 34,
+    "z": 8.2
    },
    {
     "key": "oil-tank",
     "v": "oil-tank",
     "name": "Oil tank",
     "line": "The oil tank holds the oil that lifts the chair.",
-    "X": -778.0,
+    "X": -750.0,
     "Y": -104.8,
     "w": 108,
     "h": 108,
