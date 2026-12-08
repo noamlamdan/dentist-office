@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=13';
-import { makeButton } from './art.js?v=13';
-import { BTN, homeButton } from './braces_ui.js?v=13';
-import { t } from './lang.js?v=13';
-import { PIECES } from './puzzle_pieces.js?v=13';
+import { Container, Graphics, Circle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=15';
+import { makeButton } from './art.js?v=15';
+import { BTN, homeButton } from './braces_ui.js?v=15';
+import { t } from './lang.js?v=15';
+import { PIECES } from './puzzle_pieces.js?v=15';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -143,7 +143,9 @@ function toothShape(s, f = 1) {                 // f = -1: a top tooth, hanging 
   return g;
 }
 const TOOL = {
-  mirror: { tip: [0.1, 0.5] }, polisher: { tip: [0.84, 0.06] }, squirter: { tip: [0.8, 0.04] }, straw: { tip: [0.84, 0.04] },
+  // tip: where the working end is in the art; work: how it is turned while held, so its tip points down at the teeth and the handle goes up
+  // to the hand (Noam 2026-12-08: "coming at the teeth from the top. That is how dentists do it")
+  mirror: { tip: [0.1, 0.5], work: -1.0 }, polisher: { tip: [0.84, 0.06], work: -2.5 }, squirter: { tip: [0.8, 0.04], work: -2.5 }, straw: { tip: [0.84, 0.04], work: -2.5 },
 };
 const STEP = {
   mirror: { tool: 'mirror', key: 'say_mirror', words: 'Some spots are hiding. Drag the mirror over the teeth to find them.' },
@@ -229,10 +231,12 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         if (step >= steps.length) return;
         if (k !== steps[step].tool) { sfx.boing(); punch(tl, sp, 0.1, 0.35); tell(steps[step].words); speak(steps[step].key); return; }      // not its turn: a wobble, and the words again
         sfx.lift(); held = tool; if (ring) { ring.stop(); ring = null; }
-        const off = { x: sp.x - toolsC.toLocal(e.global).x, y: sp.y - toolsC.toLocal(e.global).y };
+        toolsC.addChild(sp); tl.stop(sp); tl.tween(sp, { rotation: TOOL[k].work }, 0.18, E.out);
+        const at = q => sp.position.set(q.x - 60, q.y + 90);      // the finger holds the handle: the tip works just below and to the left of it
+        at(toolsC.toLocal(e.global));
         drag(e, {
-          move(q) { sp.position.set(q.x + off.x, q.y + off.y); },
-          end() { held = null; tl.tween(sp, { x: home.x, y: home.y }, 0.3, E.outBack); if (step < steps.length) ringOn(); },
+          move(q) { at(q); },
+          end() { held = null; tl.tween(sp, { x: home.x, y: home.y, rotation: 0 }, 0.3, E.outBack); if (step < steps.length) ringOn(); },
         });
       });
     });
@@ -326,7 +330,7 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   });
   async function finish() {
     if (ring) ring.stop();
-    Object.values(tools).forEach(q => { q.sp.eventMode = 'none'; tl.tween(q.sp, { x: q.home.x, y: q.home.y, alpha: 0 }, 0.4, E.out); });
+    Object.values(tools).forEach(q => { q.sp.eventMode = 'none'; tl.tween(q.sp, { x: q.home.x, y: q.home.y, rotation: 0, alpha: 1 }, 0.4, E.out); });
     teeth.forEach((g, i) => tl.wait(i * 0.07).then(() => { punch(tl, g, 0.1, 0.4); sparkle({ x: g.x, y: g.y }, [0xffffff, 0xf2e703], 4, 70); sfx.plink(i % 6 + 2); }));
     await tl.wait(0.8);
     try { localStorage.setItem('dentist-game-done', '1'); localStorage.setItem('dentist-game-level', String(round + 1)); localStorage.setItem('dentist-stickers', String(earned + 1)); } catch (e) {}
@@ -336,7 +340,9 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
     await tl.tween(st, { s: 1 }, 0.45, E.outBack); await tl.wait(0.7);
     const q = stripAt(Math.min(earned, 7)); if (earned >= 8) strip.children.forEach(c => tl.tween(c, { x: c.x - 56 }, 0.3));
     tl.tween(st, { x: q.x, y: q.y, s: 20 / 70 }, 0.5, E.out); sfx.chime();
-    endButtons(tl, ui, [['game', () => go('game', { round: round + 1 })], ['puzzle', () => go('puzzle')], ['movie', () => { location.href = 'movie/?play'; }]], cx + 300, 520);
+    // Noam 2026-12-08: no buttons between levels ("it feels like the game is over"): the next, harder mouth simply comes. Home is always top left.
+    await tl.wait(2.2);
+    if (!tl.dead) go('game', { round: round + 1 });
   }
   return {};
 });
