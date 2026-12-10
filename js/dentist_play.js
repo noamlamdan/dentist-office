@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=67';
-import { makeButton } from './art.js?v=67';
-import { BTN, homeButton } from './braces_ui.js?v=67';
-import { t } from './lang.js?v=67';
-import { SETS } from './puzzle_sets.js?v=67';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=68';
+import { makeButton } from './art.js?v=68';
+import { BTN, homeButton } from './braces_ui.js?v=68';
+import { t } from './lang.js?v=68';
+import { SETS } from './puzzle_sets.js?v=68';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -19,7 +19,7 @@ const endButtons = (tl, ui, items, x, y) => items.forEach(([k, onTap], n) => {
 });
 
 // ---------- the voice: whatever the words at the top say is also said aloud (Noam 2026-12-08: "we always need audio") ----------
-const SAY = ['flood', 'toomany', 'drops', 'candy', 'twinkle', 'polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', ...Object.keys(SETS).flatMap(k => ['pick_' + k, 'done_' + k])];
+const SAY = ['flood', 'toomany', 'drops', 'candy', 'twinkle', 'polish', 'squirt', 'straw', 'shiny', 'mirror', 'food', 'sticky', 'top', 'sticker', 'floss', 'brush', 'almost', 'bugs', 'gold', 'takeapart', ...Object.keys(SETS).flatMap(k => ['pick_' + k, 'done_' + k])];
 loadClips(Object.fromEntries(SAY.map(k => ['say_' + k, `voice/say_${k}.mp3`])));
 let voiceH = null, voiceId = 0;
 async function speak(...keys) {                  // one line after another; a new call cuts the old one off
