@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=70';
-import { makeButton } from './art.js?v=70';
-import { BTN, homeButton } from './braces_ui.js?v=70';
-import { t } from './lang.js?v=70';
-import { SETS } from './puzzle_sets.js?v=70';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=73';
+import { makeButton } from './art.js?v=73';
+import { BTN, homeButton } from './braces_ui.js?v=73';
+import { t } from './lang.js?v=73';
+import { SETS } from './puzzle_sets.js?v=73';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -47,7 +47,7 @@ const ORDER = ['chair', 'light', 'tools', 'xray'];
 const SHELVES = {
   light: [[['light-arm']], [['light-shade'], ['light-rim'], ['light-lens1', 'light-lens2', 'light-lens3'], ['light-hub', 'light-chip1', 'light-chip2', 'light-chip3']]],
   chair: [[['backrest'], ['pipe']], [['foot-plate'], ['seat'], ['chair-base', 'lift-piston', 'headrest'], ['wires']], [['leg-rest'], ['oil-tank', 'motor', 'pump', 'valve', 'computer'], ['foot-pedal']]],
-  tools: [[['tool-stand']], [['tool-tray'], ['squirter', 'water-tube', 'straw', 'air-tube', 'polisher', 'shaft', 'mirror'], ['suction-pump', 'suction-tube', 'pol-motor', 'gears']]],
+  tools: [[['tool-stand']], [['tool-tray', 'suction-pump', 'compressor', 'water-bottle', 'waste-bottle'], ['squirter', 'water-tube', 'straw', 'air-tube', 'polisher', 'shaft', 'pol-motor', 'gears', 'mirror'], ['suction-tube', 'stand-air', 'stand-water']]],
   xray: [[['xray-column']], [['xray-screen']], [['xray-arm'], ['xray-base', 'xray-wheel1', 'xray-wheel2'], ['xray-head', 'xray-tube']], [['xray-beam']]],
 };
 defineScreen('puzzle', ({ view, tl }) => {
@@ -151,7 +151,7 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
           move(q) { p.position.set(q.x + off.x, q.y + off.y); bub.position.set(p.x, Math.max(80, p.y - part.h * K / 2 - 6)); },
           end() {
             // look-alike pieces (the three lenses, the two wheels) may go in any of their places
-            const twins = PCS.filter(o => o.v === part.v && !done['at:' + o.key]).map(o => ({ o, g: at(o) })).sort((a, b) => Math.hypot(p.x - a.g.x, p.y - a.g.y) - Math.hypot(p.x - b.g.x, p.y - b.g.y));
+            const twins = PCS.filter(o => o.v === part.v && Math.abs(o.w - part.w) < 4 && Math.abs(o.h - part.h) < 4 && !done['at:' + o.key]).map(o => ({ o, g: at(o) })).sort((a, b) => Math.hypot(p.x - a.g.x, p.y - a.g.y) - Math.hypot(p.x - b.g.x, p.y - b.g.y));
             const best = twins[0];
             if (best && Math.hypot(p.x - best.g.x, p.y - best.g.y) < 120) {
               p.done = true; p.eventMode = 'none'; placed++; done[part.key] = p; done['at:' + best.o.key] = p; p.slot = best.o.key;

@@ -2,11 +2,11 @@
 // which are in dentist_play.js. Built from the orthodontist site's opening page (Braces/site2/js/braces_site.js).
 // The movie is its own page (movie/), because it stops for taps and drags; its home button comes back here.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, COL, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=70';
-import { makeButton, makeYeti } from './art.js?v=70';
-import { BTN, homeButton } from './braces_ui.js?v=70';
-import { t, lang } from './lang.js?v=70';
-import { savedLevel } from './dentist_play.js?v=70';
+import { Container, Graphics, Circle, COL, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=73';
+import { makeButton, makeYeti } from './art.js?v=73';
+import { BTN, homeButton } from './braces_ui.js?v=73';
+import { t, lang } from './lang.js?v=73';
+import { savedLevel } from './dentist_play.js?v=73';
 const tr = t;
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, PINK_D = 0xdd5a9a, PAD = 0xaeb7c3, WING = 0xced5de, WING_D = 0x7f8999, WIRE = 0x7f8999, YEL = 0xf2e703;
