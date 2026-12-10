@@ -1,9 +1,9 @@
 // Going to the dentist: the opening page (home). The movie and its inventions are their own page (movie/).
-import { app, boot, go, advance, clock, currentScreen, stage, root } from './engine.js?v=74';
-import { loadArt } from './art.js?v=74';
-import './dentist_site.js?v=74';
-import './dentist_play.js?v=74';
-import { langButton } from './lang.js?v=74';
+import { app, boot, go, advance, clock, currentScreen, stage, root } from './engine.js?v=75';
+import { loadArt } from './art.js?v=75';
+import './dentist_site.js?v=75';
+import './dentist_play.js?v=75';
+import { langButton } from './lang.js?v=75';
 langButton();
 
 const q = new URLSearchParams(location.search);
