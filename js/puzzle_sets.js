@@ -80,7 +80,12 @@ export const SETS = {
     "Y": 892.0,
     "w": 644,
     "h": 68,
-    "z": 5
+    "z": 5,
+    "cover": [
+     "light-chip1",
+     "light-chip2",
+     "light-chip3"
+    ]
    },
    {
     "key": "light-lens1",
@@ -257,10 +262,10 @@ export const SETS = {
     "v": "foot-pedal",
     "name": "Foot pedal",
     "line": "The foot pedal has three buttons: up, lean back, and down.",
-    "X": 214.0,
-    "Y": -70.7,
-    "w": 538,
-    "h": 94,
+    "X": 314.0,
+    "Y": -70.8,
+    "w": 332,
+    "h": 88,
     "z": 10
    },
    {
@@ -317,10 +322,10 @@ export const SETS = {
     "v": "suction-tube",
     "name": "Tube",
     "line": "",
-    "X": 504.0,
-    "Y": -394.5,
-    "w": 456,
-    "h": 897,
+    "X": 524.0,
+    "Y": -496.5,
+    "w": 416,
+    "h": 693,
     "z": 14.0
    },
    {
@@ -328,10 +333,10 @@ export const SETS = {
     "v": "suction-pump",
     "name": "Suction pump",
     "line": "",
-    "X": 134.0,
-    "Y": -206.5,
-    "w": 420,
-    "h": 361,
+    "X": 702.5,
+    "Y": -131.0,
+    "w": 331,
+    "h": 100,
     "z": 14.5
    },
    {
@@ -345,7 +350,8 @@ export const SETS = {
     "h": 826,
     "z": 15,
     "cover": [
-     "suction-tube"
+     "suction-tube",
+     "suction-pump"
     ]
    },
    {
@@ -557,7 +563,7 @@ export const SETS = {
     "v": "xray-screen",
     "name": "Screen",
     "line": "The screen shows the picture of your teeth.",
-    "X": 3086.0,
+    "X": 2936.0,
     "Y": 1218.0,
     "w": 488,
     "h": 1064,

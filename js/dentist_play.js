@@ -1,11 +1,11 @@
 // Going to the dentist: the puzzle (build the chair and the tool stand from the app's own pieces) and the game (shine Yeti's teeth with
 // the polisher, the squirter and the straw). No scores, no timers, no wrong moves: a tool that is not up yet just wobbles.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=61';
-import { makeButton } from './art.js?v=61';
-import { BTN, homeButton } from './braces_ui.js?v=61';
-import { t } from './lang.js?v=61';
-import { SETS } from './puzzle_sets.js?v=61';
+import { Container, Graphics, Circle, Rectangle, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, puff, captions, invite, loadClips, playClip } from './engine.js?v=67';
+import { makeButton } from './art.js?v=67';
+import { BTN, homeButton } from './braces_ui.js?v=67';
+import { t } from './lang.js?v=67';
+import { SETS } from './puzzle_sets.js?v=67';
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, WATER = 0x3f9be0;
 const FONT = 'Comfortaa, Nunito, sans-serif';
@@ -56,7 +56,11 @@ defineScreen('puzzle', ({ view, tl }) => {
   const ui = view.addChild(new Container()); homeButton(tl, ui);
   // Noam 2026-12-08: "There's too much voiceover ... just show the 4, make them much bigger ... not being in a circle. And as soon as you
   // click on them, have it say the name of the invention." No title, no question: four big pictures, each on a soft patch of floor.
-  cap().classList.remove('on');
+  // Noam 2026-12-10: "When the 4 puzzle pieces come up, have an audio and closed captions that say, tap to take them apart."
+  tell('Tap to take them apart.'); tl.wait(0.7).then(() => { if (!tl.dead && !picked) speak('say_takeapart'); });
+  // Noam 2026-12-10: "make the inventions a little bigger within the circles ... The dentist chair can move up and to the right a little
+  // ... maybe the dentist chair is actually fine. The other ones can grow."
+  const FIT = { chair: [1.3, 10, -14], light: [1.56, 0, 0], tools: [1.56, 0, 0], xray: [1.56, 0, 0] };
   let picked = false;
   ORDER.forEach((k, n) => {
     // Noam 2026-12-08: "Go back to showing the 4 puzzles in circles, but just make them bigger": two rows of two, each circle 190 across its
@@ -64,7 +68,7 @@ defineScreen('puzzle', ({ view, tl }) => {
     const c = view.addChild(new Container()), x = cx + (n % 2 ? 1 : -1) * 215, y = n < 2 ? 252 : 662, r = 190;
     c.position.set(x, y);
     c.addChild(new Graphics().circle(0, r * 0.07, r).fill(0x6fbaba)), c.addChild(new Graphics().circle(0, 0, r).fill(BG).stroke({ width: 9, color: 0xffffff }));
-    Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5); sp.scale.set(Math.min(r * 1.3 / tex.width, r * 1.3 / tex.height)); }).catch(() => {});
+    Assets.load(`art/puzzle/thumb-${k}.png`).then(tex => { if (tl.dead) return; const sp = c.addChild(new Sprite(tex)); sp.anchor.set(0.5); const f = FIT[k] || [1.3, 0, 0]; sp.position.set(f[1], f[2]); sp.scale.set(Math.min(r * f[0] / tex.width, r * f[0] / tex.height)); }).catch(() => {});
     c.eventMode = 'static'; c.cursor = 'pointer'; c.hitArea = new Circle(0, 0, r * 1.05);
     c.on('pointerdown', () => { if (!picked) { sfx.tap(); tl.tween(c, { s: 0.95 }, 0.08); } });
     c.on('pointertap', async () => {
@@ -106,8 +110,12 @@ defineScreen('build', ({ view, tl, opts = {} }) => {
   });
   const SW = cols.reduce((a, c) => a + c.w, 0) + G * (cols.length - 1), SH = Math.max(...cols.map(c => c.h));
   const K = Math.min(leftW / (x1 - x0), leftH / (y1 - y0), rightW / SW, rightH / SH, 0.5);
-  const at = p => ({ x: 130 + leftW / 2 + (p.X - (x0 + x1) / 2) * K, y: 470 + (p.Y - (y0 + y1) / 2) * K });
-  const homes = {}; let sx = stage.W - 50 - SW * K; const sy = 480 - SH * K / 2;
+  // Noam 2026-12-10: "For all the puzzles, bring the parts a little closer to the left. They don't need to have such huge spacing between
+  // the complete and the parts": the pieces start a fixed, modest gap to the right of the finished machine (it used to hug the right
+  // edge), and the two together sit in the middle of the page, clear of the buttons on the left.
+  const WW = (x1 - x0) * K, GAP = Math.max(40, Math.min(96, stage.W - 160 - WW - SW * K)), L0 = Math.max(130, (stage.W - (WW + GAP + SW * K)) / 2);
+  const at = p => ({ x: L0 + WW / 2 + (p.X - (x0 + x1) / 2) * K, y: 470 + (p.Y - (y0 + y1) / 2) * K });
+  const homes = {}; let sx = L0 + WW + GAP; const sy = 480 - SH * K / 2;
   cols.forEach(c => {
     const vgap = c.rows.length > 1 ? (SH - c.rows.reduce((a, r) => a + r.h, 0)) / (c.rows.length - 1) : 0;
     let y = c.rows.length > 1 ? 0 : (SH - c.h) / 2;
@@ -431,9 +439,13 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
         const at = q => {
           const free = steps[step] && (steps[step].k === 'candy' || steps[step].k === 'drops');      // chasing things through the middle of the mouth: the tool never turns over, its tip stays just up and left of the finger
           const want = free ? false : L.rows === 1 ? true : low === null ? q.y > B.y : low ? q.y > B.y - 40 : q.y > B.y + 40;      // a little slack, so it does not flicker at the middle
-          if (want !== low) { low = want; sp.scale.y = low ? -0.62 : 0.62; if (k === 'brush') sp.scale.x = low ? -0.62 : 0.62;      // (the brush on the bottom teeth: bristles on the right, same angle. Noam 2026-12-08)
-            tl.stop(sp); tl.tween(sp, { rotation: low ? -TOOL[k].lean : TOOL[k].lean }, 0.15, E.out); }
-          sp.position.set(q.x + (TOOL[k].lean > 0 ? 60 : -60), q.y + (low ? 90 : -90));      // the finger holds the handle: the tip works just off it (to the right of it for the left-facing tools, whose handle trails left)
+          // Noam 2026-12-10: "All the tools, when you clean the up teeth, need to be at a 45-degree angle where the top is on the left
+          // side and the bottom is on the right side. And when they're cleaning the bottom [teeth, the tool's] bottom needs to be on the
+          // left side, again, 45-degree angle, and the top on the right side." So every tool is held the same way: on the top teeth its
+          // working end points up and to the left, the handle trailing down to the right; on the bottom teeth it is turned over, the
+          // working end down and to the right, the handle up to the left. (The brush's bristles then face the teeth both times.)
+          if (want !== low) { low = want; sp.scale.set(0.62, low ? -0.62 : 0.62); tl.stop(sp); tl.tween(sp, { rotation: -0.785 }, 0.15, E.out); }
+          sp.position.set(q.x + (low ? 60 : -60), q.y + (low ? 90 : -90));      // the finger holds the handle: the working end is just off it, up-left or down-right
         };
         at(toolsC.toLocal(e.global));
         drag(e, {
@@ -448,7 +460,9 @@ defineScreen('game', ({ view, tl, opts = {} }) => {
   function ringOn() {
     if (ring) ring.stop(); ring = null;
     const tool = steps[step] && tools[steps[step].tool]; if (!tool || held === tool) return;
-    ring = tool.k === 'mirror' ? invite(tl, ui, tool.home.x + 100, tool.home.y, 80) : invite(tl, ui, tool.home.x - 20, tool.home.y + 150, 90);
+    // Noam 2026-12-10: "Have that circle in the center of the tool, because we don't know which tool you mean when it's not centered on it"
+    const lb = tool.sp.getLocalBounds(), k_ = Math.abs(tool.sp.scale.x);
+    ring = invite(tl, ui, tool.home.x + (lb.x + lb.width / 2) * k_, tool.home.y + (lb.y + lb.height / 2) * k_, tool.k === 'mirror' ? 80 : 90);
   }
   function next(first) {
     step++;

@@ -2,11 +2,11 @@
 // which are in dentist_play.js. Built from the orthodontist site's opening page (Braces/site2/js/braces_site.js).
 // The movie is its own page (movie/), because it stops for taps and drags; its home button comes back here.
 import { Text, Sprite, Assets } from '../vendor/pixi.min.mjs';
-import { Container, Graphics, Circle, COL, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=61';
-import { makeButton, makeYeti } from './art.js?v=61';
-import { BTN, homeButton } from './braces_ui.js?v=61';
-import { t, lang } from './lang.js?v=61';
-import { savedLevel } from './dentist_play.js?v=61';
+import { Container, Graphics, Circle, COL, E, stage, defineScreen, go, drag, punch, sfx, sparkle, confetti, captions, invite, loadClips, playClip } from './engine.js?v=67';
+import { makeButton, makeYeti } from './art.js?v=67';
+import { BTN, homeButton } from './braces_ui.js?v=67';
+import { t, lang } from './lang.js?v=67';
+import { savedLevel } from './dentist_play.js?v=67';
 const tr = t;
 
 const BG = 0x88cdcd, INK = 0x3e2648, PINK = 0xf186b5, PINK_D = 0xdd5a9a, PAD = 0xaeb7c3, WING = 0xced5de, WING_D = 0x7f8999, WIRE = 0x7f8999, YEL = 0xf2e703;
@@ -49,7 +49,7 @@ const openPage = ({ view, tl }) => {
   const left = (words, size, wrap) => { const x = new Text({ text: tr(words), style: { fontFamily: FONT, fontWeight: '700', fontSize: size, fill: INK, align: 'left', wordWrap: !!wrap, wordWrapWidth: wrap || 0, lineHeight: size * 1.36 } }); x.anchor.set(0, 0); return view.addChild(x); };
   const room = stage.W - L - 50;                       // on a squarer screen (a tablet) there is less room beside Yeti: the words shrink to fit
   const ttl = left('Going to the dentist?', 104); ttl.position.set(L, 150); if (ttl.width > room) ttl.scale.set(room / ttl.width);
-  const para = left('Meet the clever machines that keep your smile sparkling.', 38, Math.min(760, room)); para.position.set(L, 300);
+  const para = left('Meet the clever inventions that keep your smile sparkling.', 38, Math.min(760, room)); para.position.set(L, 300);
   // no lonely last word: when the words take more than one line, narrow the wrap until the lines are about the same length
   { const full = para.style.wordWrapWidth, h = para.height; if (h > 38 * 1.36 * 1.5) { let lo = full * 0.4, hi = full; for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; para.style.wordWrapWidth = m; if (para.height > h + 1) lo = m; else hi = m; } para.style.wordWrapWidth = hi; } }
   const PY = Math.min(650, Math.max(590, 300 + para.height + 140));      // the play button sits clear under the words, however many lines they take

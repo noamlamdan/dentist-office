@@ -2,7 +2,7 @@
 // The choice is shared with the movie page (localStorage 'dentist-lang'); ?lang=fr asks for it too.
 const FR = {
  "Going to the dentist?": "Tu vas chez le dentiste?",
- "Meet the clever machines that keep your smile sparkling.": "Découvre les machines futées qui font briller ton sourire.",
+ "Meet the clever inventions that keep your smile sparkling.": "Découvre les inventions futées qui font briller ton sourire.",
  "Build the dentist’s chair! Drag each part to its place.": "Construis la chaise du dentiste! Glisse chaque pièce à sa place.",
  "The dentist’s chair!": "La chaise du dentiste!",
  "You built it! The chair, its pedal, and all the tools.": "Tu as réussi! La chaise, sa pédale et tous les outils.",
@@ -32,6 +32,7 @@ const FR = {
  "Chair base": "Base de la chaise",
  "Foot plate": "Socle",
  "Foot pedal": "Pédale",
+ "Tap to take them apart.": "Touche pour les démonter.",
  "Leg rest": "Repose-jambes",
  "Seat": "Siège",
  "Backrest": "Dossier",
