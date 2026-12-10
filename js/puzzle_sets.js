@@ -134,10 +134,10 @@ export const SETS = {
     "v": "wires",
     "name": "Wires",
     "line": "The wires carry the computer’s messages to the motor and the valve.",
-    "X": -431.0,
-    "Y": -151.8,
-    "w": 398,
-    "h": 78,
+    "X": -231.5,
+    "Y": -117.3,
+    "w": 797,
+    "h": 147,
     "z": 6.5
    },
    {
@@ -182,8 +182,8 @@ export const SETS = {
     "v": "oil-tank",
     "name": "Oil tank",
     "line": "The oil tank holds the oil that lifts the chair.",
-    "X": -750.0,
-    "Y": -104.8,
+    "X": -744.0,
+    "Y": -100.8,
     "w": 108,
     "h": 108,
     "z": 8.5
@@ -317,10 +317,10 @@ export const SETS = {
     "v": "suction-tube",
     "name": "Tube",
     "line": "",
-    "X": 473.0,
-    "Y": -152.5,
-    "w": 238,
-    "h": 93,
+    "X": 504.0,
+    "Y": -394.5,
+    "w": 456,
+    "h": 897,
     "z": 14.0
    },
    {
@@ -328,10 +328,10 @@ export const SETS = {
     "v": "suction-pump",
     "name": "Suction pump",
     "line": "",
-    "X": 238.0,
-    "Y": -182.5,
-    "w": 328,
-    "h": 313,
+    "X": 134.0,
+    "Y": -206.5,
+    "w": 420,
+    "h": 361,
     "z": 14.5
    },
    {
@@ -343,7 +343,10 @@ export const SETS = {
     "Y": -436.8,
     "w": 766,
     "h": 826,
-    "z": 15
+    "z": 15,
+    "cover": [
+     "suction-tube"
+    ]
    },
    {
     "key": "tool-tray",
