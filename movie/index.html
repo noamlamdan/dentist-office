@@ -443,7 +443,9 @@
     if (!diveSpots.length) Object.keys(DIVE_AT).forEach(function (k) {
       var b = document.createElement('button');
       b.type = 'button'; b.className = 'spot room'; b.setAttribute('aria-label', k);
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); divePick(DIVE_AT[k][3] || k); });
+      // Noam 2026-12-10: "when I try to tap something in the inventions part, it goes back to the original play button": a phone only lets
+      // sound start from a finished tap (a click), not from the finger going down, so the pick listens for the click
+      b.addEventListener('click', function (e) { e.preventDefault(); divePick(DIVE_AT[k][3] || k); });
       stage.insertBefore(b, play);
       diveSpots.push({ el: b, k: k });
     });
@@ -485,12 +487,18 @@
       if (begun || !dive || dive.mode !== 'naming' || dive.clip !== k) return;
       begun = true; dive.mode = 'clip'; dive.ext = true; diveHide(); diveSpots.forEach(function (q) { q.el.classList.remove('pop'); });
       movie.addEventListener('seeked', thaw); movie.addEventListener('playing', thaw);
-      var p = movie.play(); if (p && p.catch) p.catch(function () { play.hidden = false; document.body.classList.remove('playing'); });      // a phone that will not start it by itself: the play button
+      // the movie has been running since the tap (silent, nearly still): now it goes back to this part's first picture and runs for real
+      try { movie.currentTime = t0; } catch (e0) {}
+      movie.playbackRate = 1; movie.muted = false;
+      if (movie.paused) { var p = movie.play(); if (p && p.catch) p.catch(function () { play.hidden = false; document.body.classList.remove('playing'); }); }      // a phone that still will not start it: the play button
       setTimeout(thaw, 4000);
     }
     // the movie is got ready now (inside the press), at this part's first picture
     function ready() { try { movie.currentTime = t0; } catch (e) {} }
     if ((movie.getAttribute('src') || '') !== c.file) { movie.addEventListener('loadedmetadata', ready, { once: true }); movie.src = c.file; movie.load(); } else ready();
+    // ... and it is STARTED now, inside the tap, silent and almost standing still under the room's picture: a phone refuses a movie that
+    // starts by itself a moment later (after the name), and showed the play button instead
+    try { movie.muted = true; movie.playbackRate = 0.07; var g0 = movie.play(); if (g0 && g0.catch) g0.catch(function () {}); } catch (e4) {}
     try {
       nameSay.onended = begin; nameSay.src = c.say; nameSay.muted = false;
       var pr = nameSay.play(); if (pr && pr.catch) pr.catch(begin);
@@ -602,6 +610,7 @@
     movie.play();
   });
   movie.addEventListener('play', function () { play.hidden = true; document.body.classList.add('playing'); });
+  movie.addEventListener('play', function () { if (!dive || dive.mode !== 'naming') { movie.playbackRate = 1; movie.muted = false; } });      // (never left silent or slow by a pick that was dropped)
   movie.addEventListener('pause', function () { if (!waiting && !(dive && dive.mode === 'choose')) document.body.classList.remove('playing'); });
   movie.addEventListener('timeupdate', function () {      // nearly all of the intro counts as watched, even if home is pressed before the very end
     if (!dive && DIVE[lang] && movie.duration && !movie.paused && movie.currentTime > movie.duration - 0.45) { try { localStorage.setItem('dentist-movie-done', '1'); } catch (e) {} return startDive(false); }

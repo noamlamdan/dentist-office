@@ -1,6 +1,6 @@
 // The cast and props. Syringe and Yeti are the designer's art (art/*.svg, cut by tools/build_art.py);
 // the bottle, germs, guard cells and buttons are drawn here in the same flat style and palette.
-import { Container, Graphics, Sprite, Texture, Circle, COL, E, sfx, rnd } from './engine.js?v=69';
+import { Container, Graphics, Sprite, Texture, Circle, COL, E, sfx, rnd } from './engine.js?v=70';
 
 export const M = {};      // art/manifest.json: where each designer part sits, in designer points
 const TEX = {};
