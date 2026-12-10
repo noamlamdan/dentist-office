@@ -1,6 +1,6 @@
 // Small things every braces screen shares.
-import { COL, go } from './engine.js?v=73';
-import { makeButton } from './art.js?v=73';
+import { COL, go } from './engine.js?v=74';
+import { makeButton } from './art.js?v=74';
 
 export const BTN = {
   movie: { icon: 'play', color: COL.button, dark: COL.buttonDark },
